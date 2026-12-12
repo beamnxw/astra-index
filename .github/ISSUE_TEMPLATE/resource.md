@@ -1,15 +1,15 @@
 ---
-name: Предложить находку
-about: Добавить проект, промпт или ресурс в Astra Index
-title: 'Находка: '
+name: Submit a resource
+about: Add a project, prompt, or resource to Astra Index
+title: 'Resource: '
 ---
 
-**Название и автор**
+**Title and creator**
 
-**Ссылка на первоисточник**
+**Original source**
 
-**Ссылка на демо или код**
+**Demo or source code link**
 
-**Раздел и короткое описание**
+**Category and short description**
 
-**Как ресурс связан с GPT‑6.3 Astra**
+**How it relates to Codex or GPT‑6.3 Astra**

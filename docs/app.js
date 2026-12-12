@@ -1,7 +1,8 @@
 'use strict';
 
-const { categories, entries, featured, collections, github } = CATALOG;
+const { categories, covers, entries, featured, collections, github } = CATALOG;
 const items = new Map(entries.map(entry => [entry.id, entry]));
+const positions = new Map(entries.map((entry, index) => [entry.id, index]));
 const tags = new Set(entries.flatMap(entry => entry.tags));
 const byId = id => document.getElementById(id);
 const search = byId('search');
@@ -11,8 +12,17 @@ const detailBody = byId('detail-body');
 const toast = byId('toast');
 const select = byId('sort');
 const navSymbols = { all: 'grid', engineering: 'terminal', solo: 'rocket', teams: 'group', builds: 'layers', games: 'game', motion: 'cube', prompts: 'quote', official: 'book', saved: 'bookmark' };
-const headings = { all: 'Весь каталог', ...categories, saved: 'Сохранённое' };
+const headings = { all: 'All resources', ...categories, saved: 'Saved' };
 const prefersDark = matchMedia('(prefers-color-scheme: dark)');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const pointerMotion = matchMedia('(hover: hover) and (pointer: fine)');
+const revealObserver = 'IntersectionObserver' in window ? new IntersectionObserver(changes => {
+  for (const change of changes) {
+    if (!change.isIntersecting) continue;
+    if (!reducedMotion.matches) change.target.classList.add('arrived');
+    revealObserver.unobserve(change.target);
+  }
+}, { threshold: .08 }) : null;
 let detailId = null;
 let detailTrigger = null;
 let toastTimer;
@@ -73,17 +83,29 @@ function icon(name) {
 
 function label(entry) { return categories[entry.categories[0]]; }
 
+function art(entry, className = '') {
+  if (entry.image) return `<img class="resource-art ${className}" src="${escapeHtml(entry.image)}" loading="lazy" decoding="async" alt="">`;
+  const [sheet, withinSheet] = covers[entry.id] ? [covers[entry.id][0], Number(covers[entry.id].slice(1))] : ['c', positions.get(entry.id) % 16];
+  const column = withinSheet % 4;
+  const row = Math.floor(withinSheet / 4);
+  return `<span class="resource-art art-tile atlas-${sheet} ${className}" style="--art-x:${column};--art-y:${row}" aria-hidden="true"></span>`;
+}
+
+function searchText(text) {
+  return text.toLocaleLowerCase('en').normalize('NFKD').replace(/\p{M}/gu, '').replace(/[‐‑‒–—]/g, '-');
+}
+
 function outLink(href, text, className = 'text-link') {
   return `<a class="${className}" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)} <span aria-hidden="true">↗</span></a>`;
 }
 
 function mediaLabel(entry) {
-  return entry.demoLabel || (entry.categories.includes('games') ? 'Играть' : 'Открыть демо');
+  return entry.demoLabel || (entry.categories.includes('games') ? 'Play game' : 'Open demo');
 }
 
 function saveButton(entry, inDetail = false) {
   const active = saved.has(entry.id);
-  const caption = active ? 'Убрать из сохранённого' : 'Сохранить';
+  const caption = active ? 'Remove bookmark' : 'Save resource';
   const className = inDetail ? 'button detail-save' : 'icon-button card-save';
   return `<button type="button" class="${className}" data-save="${entry.id}" aria-label="${caption}" title="${caption}" aria-pressed="${active}">${icon('bookmark')}${inDetail ? escapeHtml(caption) : ''}</button>`;
 }
@@ -104,30 +126,43 @@ function renderDiscovery() {
       <span class="hero-label">${escapeHtml(label(hero))}</span>
       ${hero.imageCredit ? `<span class="hero-credit">${escapeHtml(hero.imageCredit)}</span>` : ''}
       <div class="hero-content"><h2>${escapeHtml(hero.title)}</h2><p>${escapeHtml(hero.summary)}</p>
-      <div class="card-actions"><button type="button" class="button" data-open="${hero.id}">Обзор <span aria-hidden="true">↗</span></button>${outLink(hero.code ?? hero.source, 'Код и рецепты', 'button hero-secondary')}</div></div>
+      <div class="card-actions"><button type="button" class="button" data-open="${hero.id}">Explore <span aria-hidden="true">↗</span></button>${outLink(hero.code ?? hero.source, 'Code & recipes', 'button hero-secondary')}</div></div>
     </article>` + mini.map(entry => `<article class="mini">
       <div class="mini-content"><span class="badge">${escapeHtml(label(entry))}</span><h3>${escapeHtml(entry.title)}</h3><p>${escapeHtml(entry.summary)}</p>
-      <button type="button" class="text-link" data-open="${entry.id}">Быстрый просмотр <span aria-hidden="true">↗</span></button></div>
-      <div class="mini-art" aria-hidden="true">${icon(navSymbols[entry.categories[0]])}</div>
+      <button type="button" class="text-link" data-open="${entry.id}">Quick view <span aria-hidden="true">↗</span></button></div>
+      <div class="mini-art" aria-hidden="true">${art(entry)}</div>
     </article>`).join('');
   }
-  byId('collections').innerHTML = collections.map(collection => `<button type="button" class="collection" data-collection="${collection.id}"><span class="collection-icon">${icon(collection.icon)}</span>${escapeHtml(collection.title)}<span class="collection-arrow" aria-hidden="true">↗</span></button>`).join('');
+  byId('collections').innerHTML = collections.map(collection => `<button type="button" class="collection" data-collection="${collection.id}">${art(items.get(collection.cover ?? collection.ids[0]), 'collection-art')}<span class="collection-icon">${icon(collection.icon)}</span><span>${escapeHtml(collection.title)}</span><span class="collection-arrow" aria-hidden="true">↗</span></button>`).join('');
+  const heroCard = byId('featured').querySelector('.hero-card');
+  if (!heroCard) return;
+  let frame = 0;
+  heroCard.addEventListener('pointermove', event => {
+    if (reducedMotion.matches || !pointerMotion.matches) return;
+    const { clientX, clientY } = event;
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const bounds = heroCard.getBoundingClientRect();
+      heroCard.style.setProperty('--spot-x', `${(clientX - bounds.left) / bounds.width * 100}%`);
+      heroCard.style.setProperty('--spot-y', `${(clientY - bounds.top) / bounds.height * 100}%`);
+    });
+  });
 }
 
-function renderCard(entry, index) {
-  const hasMedia = entry.image || entry.categories.some(category => ['games', 'motion'].includes(category));
-  const media = hasMedia ? `<button type="button" class="card-media tone-${index % 3}" data-open="${entry.id}" aria-label="Открыть ${escapeHtml(entry.title)}">${entry.image ? `<img src="${escapeHtml(entry.image)}" loading="lazy" decoding="async" alt="">` : icon(navSymbols[entry.categories[0]])}</button>` : '';
+function renderCard(entry) {
+  const media = `<button type="button" class="card-media" data-open="${entry.id}" aria-label="Open ${escapeHtml(entry.title)}">${art(entry)}<span class="media-open" aria-hidden="true">↗</span></button>`;
+  const action = entry.demo ? outLink(entry.demo, mediaLabel(entry)) : entry.prompt ? `<button class="text-link" type="button" data-prompt="${entry.id}">Copy for Codex <span aria-hidden="true">↗</span></button>` : outLink(entry.code ?? entry.source, entry.externalLabel ?? (entry.code ? 'Source code' : 'Original source'));
   return `<article class="card">${saveButton(entry)}<div>${media}<span class="badge">${escapeHtml(label(entry))}</span>
-    <h3><button type="button" data-open="${entry.id}">${escapeHtml(entry.title)}</button></h3><p>${escapeHtml(entry.summary)}</p></div>
-    <div class="card-actions"><button class="text-link" type="button" data-open="${entry.id}">Подробнее <span aria-hidden="true">↗</span></button></div></article>`;
+    <h3><button type="button" data-open="${entry.id}">${escapeHtml(entry.title)}</button></h3><p class="card-author">${escapeHtml(entry.author)}</p><p>${escapeHtml(entry.summary)}</p></div>
+    <div class="card-actions">${action}<button class="text-link card-quick" type="button" data-open="${entry.id}">Quick view</button></div></article>`;
 }
 
 function matchingEntries() {
   const group = collections.find(collection => collection.id === state.collection);
-  const parts = state.query.toLocaleLowerCase('ru').trim().split(/\s+/).filter(Boolean);
+  const parts = searchText(state.query).trim().split(/\s+/).filter(Boolean);
   const found = entries.filter(entry => {
     const sectionMatches = state.section === 'all' || (state.section === 'saved' ? saved.has(entry.id) : entry.categories.includes(state.section));
-    const content = [entry.title, entry.author, entry.summary, ...entry.tags].join(' ').toLocaleLowerCase('ru');
+    const content = searchText([entry.title, entry.author, entry.summary, ...entry.tags].join(' '));
     return sectionMatches && (!group || group.ids.includes(entry.id)) && (!state.tag || entry.tags.includes(state.tag)) && parts.every(part => content.includes(part));
   });
   if (state.sort === 'recent') found.sort((first, second) => second.added.localeCompare(first.added));
@@ -142,14 +177,17 @@ function renderResults() {
   byId('result-count').textContent = found.length;
   byId('discovery').hidden = state.section !== 'all' || Boolean(state.query.trim() || state.tag || group);
   activeFilter.hidden = !state.tag;
-  activeFilter.innerHTML = state.tag ? `<button type="button" class="tag" data-clear-tag aria-label="Снять фильтр ${escapeHtml(state.tag)}">${escapeHtml(state.tag)} ×</button>` : '';
+  activeFilter.innerHTML = state.tag ? `<button type="button" class="tag" data-clear-tag aria-label="Clear filter ${escapeHtml(state.tag)}">${escapeHtml(state.tag)} ×</button>` : '';
   results.dataset.view = view;
   byId('grid-view').setAttribute('aria-pressed', String(view === 'grid'));
   byId('list-view').setAttribute('aria-pressed', String(view === 'list'));
-  if (found.length) results.innerHTML = found.map(renderCard).join('');
-  else {
+  revealObserver?.disconnect();
+  if (found.length) {
+    results.innerHTML = found.map(renderCard).join('');
+    if (!state.query.trim() && !reducedMotion.matches) results.querySelectorAll('.card').forEach(card => revealObserver?.observe(card));
+  } else {
     const noSaved = state.section === 'saved' && !saved.size;
-    results.innerHTML = `<div class="empty"><h3>${noSaved ? 'Закладок пока нет' : 'Ничего не найдено'}</h3><p>${noSaved ? 'Сохраните любую находку кнопкой на карточке.' : 'Попробуйте другой запрос или сбросьте фильтры.'}</p><button type="button" class="button" data-reset>Весь каталог</button></div>`;
+    results.innerHTML = `<div class="empty"><h3>${noSaved ? 'Nothing saved yet' : 'No matches'}</h3><p>${noSaved ? 'Use the bookmark button on any resource to save it here.' : 'Try a different search or clear your filters.'}</p><button type="button" class="button" data-reset>All resources</button></div>`;
   }
 }
 
@@ -160,7 +198,7 @@ function applyState(changes, jump = false, updateNavigation = false) {
   writeLocation();
   if (updateNavigation) renderNavigation();
   renderResults();
-  if (jump) byId('catalog').scrollIntoView({ block: 'nearest' });
+  if (jump) byId('catalog').scrollIntoView({ block: 'start', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
 }
 
 function relatedEntries(entry) {
@@ -178,18 +216,18 @@ function openDetail(id, trigger) {
   detailId = id;
   const related = relatedEntries(entry);
   const mainLink = entry.demo ?? entry.source;
-  const mainLabel = entry.demo ? mediaLabel(entry) : entry.externalLabel ?? 'Открыть источник';
-  const video = entry.video ? `<button class="button" type="button" data-play="${entry.id}">${icon('play')} Смотреть превью</button>` : '';
+  const mainLabel = entry.demo ? mediaLabel(entry) : entry.externalLabel ?? 'Open original source';
+  const video = entry.video ? `<button class="button" type="button" data-play="${entry.id}">${icon('play')} Play preview</button>` : '';
   detailBody.innerHTML = `<div class="detail-inner">
     <div class="detail-head"><div><span class="badge">${escapeHtml(label(entry))}</span><h2 id="detail-title">${escapeHtml(entry.title)}</h2><p class="byline">${escapeHtml(entry.author)}</p></div>
-      <button type="button" class="icon-button" data-close aria-label="Закрыть">${icon('close')}</button></div>
+      <button type="button" class="icon-button" data-close aria-label="Close">${icon('close')}</button></div>
     <p class="description">${escapeHtml(entry.summary)}</p>
-    <div class="detail-actions">${outLink(mainLink, mainLabel, 'button primary')}${entry.code && entry.code !== mainLink ? outLink(entry.code, 'Код', 'button') : ''}${entry.source !== mainLink && entry.source !== entry.code ? outLink(entry.source, 'Источник', 'button') : ''}${entry.alternate ? outLink(entry.alternate, 'Подробнее о кейсе', 'button') : ''}${saveButton(entry, true)}
-      <button type="button" class="button" data-share>${icon('link')} Ссылка</button>${video}</div>
-    ${entry.image ? `<img class="detail-image" src="${escapeHtml(entry.image)}" alt=""><span class="media-caption">${escapeHtml(entry.imageCredit)}</span>` : ''}<div id="media-slot"></div>
+    <div class="detail-actions">${outLink(mainLink, mainLabel, 'button primary')}${entry.code && entry.code !== mainLink ? outLink(entry.code, 'Source code', 'button') : ''}${entry.source !== mainLink && entry.source !== entry.code ? outLink(entry.source, 'Original source', 'button') : ''}${entry.alternate ? outLink(entry.alternate, 'Case details', 'button') : ''}${saveButton(entry, true)}
+      <button type="button" class="button" data-share>${icon('link')} Share link</button>${video}</div>
+    <div class="detail-image">${art(entry)}</div><span class="media-caption">${escapeHtml(entry.imageCredit ?? 'Editorial illustration by Astra Index')}</span><div id="media-slot"></div>
     <div class="tags">${entry.tags.map(tag => `<button type="button" class="tag" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join('')}</div>
-    ${entry.prompt ? `<h3>Промпт</h3><pre>${escapeHtml(entry.prompt)}</pre><button type="button" class="button primary" data-prompt="${entry.id}">${icon('copy')} Скопировать для Codex</button>` : ''}
-    ${related.length ? `<h3>Похожие находки</h3><div class="related">${related.map(item => `<button type="button" class="button" data-open="${item.id}">${escapeHtml(item.title)} <span aria-hidden="true">↗</span></button>`).join('')}</div>` : ''}
+    ${entry.prompt ? `<h3>Prompt</h3><pre>${escapeHtml(entry.prompt)}</pre><button type="button" class="button primary" data-prompt="${entry.id}">${icon('copy')} Copy for Codex</button>` : ''}
+    ${related.length ? `<h3>Related resources</h3><div class="related">${related.map(item => `<button type="button" class="button" data-open="${item.id}">${escapeHtml(item.title)} <span aria-hidden="true">↗</span></button>`).join('')}</div>` : ''}
   </div>`;
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
@@ -217,7 +255,7 @@ function playPreview(id, trigger) {
   if (/^[\w-]{11}$/.test(entry.video)) {
     const frame = document.createElement('iframe');
     frame.className = 'detail-video';
-    frame.title = `Видео — ${entry.title}`;
+    frame.title = `Video — ${entry.title}`;
     frame.src = `https://www.youtube-nocookie.com/embed/${entry.video}`;
     frame.allow = 'encrypted-media; picture-in-picture';
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
@@ -256,7 +294,7 @@ async function copy(value, message, trigger) {
     try { copied = document.execCommand('copy'); } catch { /* The URL or prompt remains selectable. */ }
     field.remove();
     trigger.focus();
-    if (!copied) { flash('Буфер обмена недоступен'); return; }
+    if (!copied) { flash('Clipboard is unavailable'); return; }
   }
   flash(message);
 }
@@ -280,7 +318,7 @@ function toggleSaved(entry) {
     if (!dialog.open) byId('catalog-title').setAttribute('tabindex', '-1');
     if (!dialog.open) byId('catalog-title').focus({ preventScroll: true });
   }
-  flash(active ? 'В сохранённом' : 'Убрано из сохранённого');
+  flash(active ? 'Saved to bookmarks' : 'Bookmark removed');
 }
 
 function renderTheme() {
@@ -288,7 +326,7 @@ function renderTheme() {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.querySelector('meta[name="theme-color"]').content = dark ? '#181a16' : '#f5f3ee';
   byId('theme').innerHTML = icon(dark ? 'sun' : 'moon');
-  byId('theme').setAttribute('aria-label', dark ? 'Включить светлую тему' : 'Включить тёмную тему');
+  byId('theme').setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
 }
 
 byId('github').href = github;
@@ -335,9 +373,9 @@ document.addEventListener('click', event => {
   else if (tag) { closeDetail(false); applyState({ tag }, true); byId('active-filter').querySelector('button')?.focus({ preventScroll: true }); }
   else if (prompt) {
     const entry = items.get(prompt);
-    copy(`${entry.prompt}\n\nReference: ${entry.source}`, 'Промпт скопирован', button);
+    copy(`${entry.prompt}\n\nReference: ${entry.source}`, 'Prompt copied', button);
   } else if (play) playPreview(play, button);
-  else if ('share' in button.dataset) copy(location.href, 'Ссылка скопирована', button);
+  else if ('share' in button.dataset) copy(location.href, 'Link copied', button);
   else if ('close' in button.dataset) closeDetail();
   else if ('clearTag' in button.dataset) { applyState({ tag: '' }); search.focus({ preventScroll: true }); }
   else if ('reset' in button.dataset) { applyState({ section: 'all', tag: '', collection: '', query: '' }, false, true); search.focus(); }

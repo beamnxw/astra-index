@@ -1,69 +1,74 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Открытый каталог проектов, промптов и ресурсов для GPT‑6.3 Astra.">
+  <meta name="description" content="A curated index of Codex and GPT‑6.3 Astra projects, prompts, engineering playbooks, games, and motion experiments.">
   <meta name="theme-color" content="#f5f3ee">
-  <title>Astra Index — каталог GPT‑6.3 Astra</title>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Astra Index — Codex × GPT‑6.3 Astra">
+  <meta property="og:description" content="Explore projects, prompts, and engineering workflows for Codex and GPT‑6.3 Astra.">
+  <meta property="og:image" content="https://beamnxw.github.io/astra-index/assets/tram-cover.webp">
+  <title>Astra Index — Codex × GPT‑6.3 Astra</title>
   <link rel="icon" href="assets/favicon.png">
+  <link rel="preload" href="assets/tram-cover.webp" as="image">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=Manrope:wght@500;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css">
-  <script defer src="catalog.js"></script>
-  <script defer src="app.js"></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script defer src="catalog.js?v=2"></script>
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
-  <a class="skip" href="#main">К каталогу</a>
+  <a class="skip" href="#main">Skip to catalog</a>
   <header class="topbar">
     <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">✳</span>Astra<span class="brand-index">Index</span></a>
     <div class="top-actions">
-      <button id="theme" class="icon-button theme-button" type="button" aria-label="Включить тёмную тему" title="Переключить тему"></button>
+      <button id="theme" class="icon-button theme-button" type="button" aria-label="Switch to dark theme" title="Toggle theme"></button>
       <a id="github" class="top-link" href="../README.md">GitHub ↗</a>
-      <a id="submit" class="button button-submit" href="../README.md#contributing"><span aria-hidden="true">＋</span> <span>Предложить находку</span></a>
+      <a id="submit" class="button button-submit" href="../README.md#contributing"><span aria-hidden="true">＋</span> <span>Submit a resource</span></a>
     </div>
   </header>
 
   <div class="shell">
-    <aside class="sidebar" aria-label="Разделы каталога">
-      <nav id="navigation" class="navigation" aria-label="Каталог"></nav>
-      <div class="sidebar-note"><span class="note-dot" aria-hidden="true"></span> Каталог с открытыми данными</div>
+    <aside class="sidebar" aria-label="Catalog sections">
+      <nav id="navigation" class="navigation" aria-label="Browse the catalog"></nav>
+      <div class="sidebar-note"><span class="note-dot" aria-hidden="true"></span> Open catalog on GitHub</div>
     </aside>
 
     <main id="main" tabindex="-1">
       <section class="intro" aria-labelledby="title">
-        <div class="intro-line"><span class="intro-dot" aria-hidden="true"></span> Открытый каталог <span class="intro-divider" aria-hidden="true"></span> GPT‑6.3 Astra</div>
-        <h1 id="title">Что строят с <em>Astra</em><span class="title-dot">.</span></h1>
-        <p>Живые демо, исходники, промпты и инженерные разборы.</p>
+        <div class="intro-line"><span class="intro-dot" aria-hidden="true"></span> Codex <span class="intro-times">×</span> GPT‑6.3 Astra</div>
+        <h1 id="title">Built with <em>Astra</em><span class="title-dot">.</span></h1>
+        <p>Explore what people built, how they built it, and what you can use in your next project.</p>
         <div class="search-wrap">
-          <label class="visually-hidden" for="search">Поиск по каталогу</label>
+          <label class="visually-hidden" for="search">Search the catalog</label>
           <span class="search-icon" aria-hidden="true"></span>
-          <input id="search" type="search" placeholder="Например, Blender, игры или Codex" autocomplete="off">
+          <input id="search" type="search" placeholder="Search projects, prompts, people" autocomplete="off">
           <kbd aria-hidden="true">/</kbd>
         </div>
       </section>
 
-      <section id="discovery" class="discovery" aria-label="Главные находки">
+      <section id="discovery" class="discovery" aria-label="Featured resources">
         <div id="featured" class="featured"></div>
         <div class="collections-block">
-          <h2>Подборки</h2>
+          <h2>Collections</h2>
           <div id="collections" class="collections"></div>
         </div>
       </section>
 
       <section id="catalog" class="catalog" aria-labelledby="catalog-title">
         <div class="catalog-head">
-          <div class="results-heading"><h2 id="catalog-title">Весь каталог</h2><span id="result-count" class="result-count" aria-live="polite"></span></div>
+          <div class="results-heading"><h2 id="catalog-title">All resources</h2><span id="result-count" class="result-count" aria-live="polite"></span></div>
           <div class="catalog-controls">
-            <label class="visually-hidden" for="sort">Сортировка</label>
-            <select id="sort"><option value="recommended">Рекомендованное</option><option value="recent">Свежее</option></select>
-            <div class="view-buttons" aria-label="Вид каталога"><button id="grid-view" type="button" aria-label="Плитка" aria-pressed="true"></button><button id="list-view" type="button" aria-label="Список" aria-pressed="false"></button></div>
+            <label class="visually-hidden" for="sort">Sort resources</label>
+            <select id="sort"><option value="recommended">Recommended</option><option value="recent">Recently added</option></select>
+            <div class="view-buttons" aria-label="Catalog layout"><button id="grid-view" type="button" aria-label="Grid view" aria-pressed="true"></button><button id="list-view" type="button" aria-label="List view" aria-pressed="false"></button></div>
           </div>
         </div>
         <div id="active-filter" class="active-filter" hidden></div>
         <div id="results" class="results"></div>
-        <noscript>Включите JavaScript, чтобы открыть каталог.</noscript>
+        <noscript>Enable JavaScript to open the catalog.</noscript>
       </section>
-      <footer class="footer"><span>Astra Index</span><span>Независимый каталог ресурсов о GPT‑6.3 Astra.</span><a id="footer-github" href="../README.md">Данные и код ↗</a></footer>
+      <footer class="footer"><span>Astra Index</span><span>An independent index for Codex × GPT‑6.3 Astra.</span><a id="footer-github" href="../README.md">Data and source code ↗</a></footer>
     </main>
   </div>
 

@@ -1,28 +1,28 @@
 # Astra Index
 
-Открытый каталог проектов, промптов и инженерных разборов для GPT‑6.3 Astra.
+An independent catalog of projects, prompts, and engineering workflows for Codex × GPT‑6.3 Astra.
 
-[Открыть сайт](https://beamnxw.github.io/astra-index/) · [Предложить находку](https://github.com/beamnxw/astra-index/issues/new?template=resource.md)
+[Browse Astra Index](https://beamnxw.github.io/astra-index/) · [Submit a resource](https://github.com/beamnxw/astra-index/issues/new?template=resource.md)
 
-## Локальный запуск
+## Run locally
 
 ```sh
 python -m http.server 8080 --directory docs
 ```
 
-Откройте `http://localhost:8080`. HTTP-запуск позволяет браузеру загружать локальные иконки и сохранять настройки для одного адреса.
+Open `http://localhost:8080` to browse the catalog. Bookmarks and display preferences are stored in the browser.
 
-## Данные
+## Catalog data
 
-Весь каталог лежит в [docs/catalog.js](docs/catalog.js). У карточки есть уникальный `id`, `title`, `author`, массив `categories`, массив `tags`, `summary`, `source` и дата добавления `added` (`YYYY-MM-DD`). Для действий и превью можно указать `demo`, `code`, `video`, `image`, `imageCredit` и `prompt`. Поле `video` принимает идентификатор YouTube или прямую ссылку HTTPS на ролик. `featured` и `collections` ссылаются на идентификаторы карточек.
+The [catalog file](docs/catalog.js) defines the resources, sections, and editorial collections. Each record has a unique `id`, a `title`, `author`, arrays of `categories` and `tags`, a `summary`, a `source`, and an `added` date in `YYYY-MM-DD` format. Optional fields include `demo`, `code`, `video`, `image`, `imageCredit`, and `prompt`. A video can be a YouTube ID or a direct HTTPS video URL. Featured entries and collections refer to record IDs.
 
-Указывайте оригинальные публикации и ссылки, которые можно открыть. Для работ с Astra добавляйте подтверждение автора или официальный источник. Подписывайте иллюстрации и редакционные рецепты. Обложка трамвая — оригинальная иллюстрация Astra Index.
+Link the original project and credit its creators. For a GPT‑6.3 case study, link the creator’s public explanation or an official source. Label Astra-family examples and general Codex guides so visitors can see what each resource covers. The site’s cover images are editorial illustrations created for Astra Index. Credited project media goes in a resource’s own preview.
 
 <a id="contributing"></a>
-## Как добавить находку
+## Contribute a resource
 
-Откройте Issue по шаблону или предложите изменение файла данных через pull request. Проверьте ссылки, название автора и хотя бы один раздел. Для промпта, который доступен только у автора, достаточно ссылки и краткого описания.
+Open an issue using the submission template, or propose a data change in a pull request. Include an original source, a short description, and at least one section. When a prompt lives on the creator’s site, link directly to it.
 
-## Публикация
+## Publish
 
-В настройках репозитория откройте **Pages → Deploy from a branch → main → /docs**. После публикации проверьте адрес сайта и ссылку на репозиторий в шапке. При размещении в другом аккаунте обновите `github` в каталоге и публичные адреса в этом README.
+GitHub Pages serves `main` from `/docs`. When hosting from a different account, update the `github` value in the catalog and the public links in this README.
