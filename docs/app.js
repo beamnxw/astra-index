@@ -1,6 +1,7 @@
 'use strict';
 
-const { categories, entries, featured, collections, github } = CATALOG;
+const { categories, entries, featured, collections, aliases, github } = CATALOG;
+const resolveId = id => Object.hasOwn(aliases, id) ? aliases[id] : id;
 const items = new Map(entries.map(entry => [entry.id, entry]));
 const tags = new Set(entries.flatMap(entry => entry.tags));
 const byId = id => document.getElementById(id);
@@ -10,7 +11,7 @@ const dialog = byId('detail');
 const detailBody = byId('detail-body');
 const toast = byId('toast');
 const select = byId('sort');
-const navSymbols = { all: 'grid', engineering: 'terminal', solo: 'rocket', teams: 'group', builds: 'layers', games: 'game', motion: 'cube', prompts: 'quote', official: 'book', saved: 'bookmark' };
+const navSymbols = { all: 'grid', engineering: 'terminal', solo: 'rocket', teams: 'group', builds: 'layers', games: 'game', motion: 'cube', prompts: 'quote', design: 'pen', official: 'book', saved: 'bookmark' };
 const headings = { all: 'All resources', ...categories, saved: 'Saved' };
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const PAGE_SIZE = 24;
@@ -36,12 +37,15 @@ function writePreference(key, value) {
 }
 
 const storedSaved = readPreference('saved', []);
-const saved = new Set(Array.isArray(storedSaved) ? storedSaved.filter(id => items.has(id)) : []);
+const saved = new Set(Array.isArray(storedSaved) ? storedSaved.map(resolveId).filter(id => items.has(id)) : []);
 let view = readPreference('view', 'grid') === 'list' ? 'list' : 'grid';
-let theme = readPreference('theme', null);
+let theme = readPreference('mono-theme', 'dark');
+const deckLayouts = ['Stack', 'Fan', 'Orbit'];
+const featuredItems = featured.map(id => items.get(id)).filter(Boolean);
+let deckPosition = 0;
 let state = readLocation();
 let visibleCount = PAGE_SIZE;
-const initialDetail = new URL(location.href).searchParams.get('item');
+const initialDetail = resolveId(new URL(location.href).searchParams.get('item'));
 
 function readLocation() {
   const params = new URL(location.href).searchParams;
@@ -54,6 +58,7 @@ function readLocation() {
     collection: collections.some(group => group.id === collection) ? collection : '',
     query: params.get('q') ?? '',
     sort: params.get('sort') === 'recent' ? 'recent' : 'recommended',
+    media: params.get('media') === '1',
   };
 }
 
@@ -62,7 +67,7 @@ function writeLocation(item = detailId) {
   const params = {
     section: state.section === 'all' ? '' : state.section,
     tag: state.tag, collection: state.collection, q: state.query.trim(),
-    sort: state.sort === 'recent' ? 'recent' : '', item,
+    sort: state.sort === 'recent' ? 'recent' : '', media: state.media ? '1' : '', item,
   };
   for (const [key, value] of Object.entries(params)) {
     if (value) url.searchParams.set(key, value);
@@ -77,10 +82,12 @@ function escapeHtml(value = '') {
 }
 
 function icon(name) {
-  return `<svg class="icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#${name}"></use></svg>`;
+  return `<svg class="icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg?v=2#${name}"></use></svg>`;
 }
 
 function label(entry) { return categories[entry.categories[0]]; }
+
+function hasMedia(entry) { return Boolean(entry.image || entry.poster || entry.previewVideo || entry.video); }
 
 function art(entry, className = '') {
   const youtube = /^[\w-]{11}$/.test(entry.video ?? '') ? `https://i.ytimg.com/vi/${entry.video}/mqdefault.jpg` : '';
@@ -124,23 +131,69 @@ function renderNavigation() {
 }
 
 function renderDiscovery() {
-  const [hero, ...mini] = featured.map(id => items.get(id)).filter(Boolean);
-  if (hero) {
-    byId('featured').innerHTML = `<article class="hero-card">
-      ${hero.image ? `<img class="hero-image" src="${escapeHtml(hero.image)}" alt="" fetchpriority="high" decoding="async">` : ''}
-      ${hero.revealImages?.length > 1 ? '<div class="hero-reveal" aria-hidden="true"></div>' : ''}
-      <div class="hero-overlay" aria-hidden="true"></div>
-      <span class="hero-label">${escapeHtml(label(hero))}</span>
-      ${hero.imageCredit ? `<span class="hero-credit">${escapeHtml(hero.imageCredit)}</span>` : ''}
-      <div class="hero-content"><h2>${escapeHtml(hero.title)}</h2><p>${escapeHtml(hero.summary)}</p>
-      <div class="card-actions"><button type="button" class="button" data-open="${hero.id}">Explore <span aria-hidden="true">↗</span></button>${outLink(hero.code ?? hero.source, 'Code & recipes', 'button hero-secondary')}${hero.revealImages?.length > 1 ? `<button type="button" class="button hero-secondary reveal-button" data-reveal="${hero.id}">${icon('play')} Reveal frame</button>` : ''}</div></div>
-    </article>` + mini.map(entry => `<article class="mini">
-      <button type="button" class="mini-button" data-open="${entry.id}">
-        ${art(entry, 'mini-art')}<span class="mini-content"><span class="mini-category">${escapeHtml(label(entry))}</span><strong>${escapeHtml(entry.title)}</strong></span><span class="mini-arrow" aria-hidden="true">↗</span>
-      </button>
-    </article>`).join('');
-  }
+  byId('featured').innerHTML = `<div class="section-head"><h2 id="featured-title">Featured</h2>
+    <div class="deck-layouts" role="group" aria-label="Featured layout">${deckLayouts.map((layout, index) => `<button type="button" data-deck-layout="${layout.toLowerCase()}" aria-pressed="${index === 0}">${layout}</button>`).join('')}</div></div>
+    <div id="deck" class="deck" data-layout="stack" tabindex="0" aria-label="Featured resources. Use the left and right arrow keys to browse.">
+      ${featuredItems.map((entry, index) => `<article class="hero-card deck-slide">
+        ${entry.revealImages?.length > 1 ? `<img class="hero-image" src="${escapeHtml(entry.image)}" alt="" fetchpriority="high" decoding="async"><div class="hero-reveal" aria-hidden="true"></div>` : art(entry)}
+        <div class="hero-overlay" aria-hidden="true"></div>
+        <button class="deck-select" type="button" data-deck-select="${index}" aria-label="Focus ${escapeHtml(entry.title)}"></button>
+        <div class="hero-content"><span class="hero-label">${escapeHtml(label(entry))}</span><h3>${escapeHtml(entry.title)}</h3>
+        <div class="card-actions"><button type="button" class="button" data-open="${entry.id}">Explore <span aria-hidden="true">↗</span></button>
+        ${entry.revealImages?.length > 1 ? `<button type="button" class="button hero-secondary reveal-button" data-reveal="${entry.id}">${icon('play')} Reveal frame</button>` : ''}</div></div>
+      </article>`).join('')}
+    </div><div class="deck-controls"><button type="button" class="icon-button" data-deck-step="-1" aria-label="Previous featured resource">${icon('left')}</button><span id="deck-count" aria-live="polite"></span><button type="button" class="icon-button" data-deck-step="1" aria-label="Next featured resource">${icon('right')}</button></div>`;
+  setDeckPosition(0);
+  const deck = byId('deck');
+  let start;
+  let swiped = false;
+  deck.addEventListener('pointerdown', event => {
+    start = event.pointerType === 'touch' ? [event.clientX, event.clientY] : null;
+    swiped = false;
+  });
+  deck.addEventListener('pointercancel', () => { start = null; });
+  deck.addEventListener('pointerup', event => {
+    if (!start) return;
+    const [x, y] = start;
+    start = null;
+    const distance = event.clientX - x;
+    if (Math.abs(distance) < 38 || Math.abs(distance) < Math.abs(event.clientY - y)) return;
+    swiped = true;
+    setDeckPosition(deckPosition + (distance < 0 ? 1 : -1));
+  });
+  deck.addEventListener('click', event => {
+    if (!swiped) return;
+    swiped = false;
+    event.stopPropagation();
+    event.preventDefault();
+  }, true);
+  deck.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    if (event.target !== deck) deck.focus({ preventScroll: true });
+    setDeckPosition(deckPosition + (event.key === 'ArrowLeft' ? -1 : 1));
+  });
   byId('collections').innerHTML = collections.map(collection => `<button type="button" class="collection" data-collection="${collection.id}">${art(items.get(collection.cover ?? collection.ids[0]), 'collection-art')}<span class="collection-icon">${icon(collection.icon)}</span><span>${escapeHtml(collection.title)}</span><span class="collection-arrow" aria-hidden="true">↗</span></button>`).join('');
+}
+
+function setDeckPosition(position) {
+  const size = featuredItems.length;
+  const half = Math.floor(size / 2);
+  deckPosition = (position + size) % size;
+  for (const [index, slide] of Array.from(byId('deck').children).entries()) {
+    const step = ((index - deckPosition + half + size) % size) - half;
+    const angle = step * 2 * Math.PI / size;
+    slide.style.setProperty('--step', step);
+    slide.style.setProperty('--distance', Math.abs(step));
+    slide.style.setProperty('--orbit-x', Math.sin(angle).toFixed(4));
+    slide.style.setProperty('--orbit-depth', (1 - Math.cos(angle)).toFixed(4));
+    slide.dataset.active = String(step === 0);
+    slide.querySelector('.hero-content').inert = step !== 0;
+    const pick = slide.querySelector('.deck-select');
+    pick.hidden = step === 0;
+    pick.tabIndex = Math.abs(step) === 1 ? 0 : -1;
+  }
+  byId('deck-count').innerHTML = `${deckPosition + 1} / ${size}<span class="visually-hidden"> — ${escapeHtml(featuredItems[deckPosition].title)}</span>`;
 }
 
 let webGLCheck;
@@ -269,11 +322,10 @@ async function revealFrame(button, entry) {
 }
 
 function renderCard(entry) {
-  const illustration = entry.imageCredit?.startsWith('Concept illustration');
-  const mediaIndicator = illustration ? '<span class="cover-credit">Illustration</span>' : entry.previewVideo || entry.video ? `<span class="media-kind" aria-hidden="true">${icon('play')}</span>` : '';
+  const mediaIndicator = entry.previewVideo || entry.video ? `<span class="media-kind" aria-hidden="true">${icon('play')}</span>` : '';
   const media = `<button type="button" class="card-media" data-open="${entry.id}" aria-label="Preview ${escapeHtml(entry.title)}">${art(entry)}${mediaIndicator}</button>`;
   const action = entry.demo ? outLink(entry.demo, mediaLabel(entry)) : entry.prompt ? `<button class="text-link" type="button" data-prompt="${entry.id}">Copy for Codex <span aria-hidden="true">↗</span></button>` : outLink(entry.code ?? entry.source, entry.externalLabel ?? (entry.code ? 'Source code' : 'Original source'));
-  return `<article class="card">${media}${saveButton(entry)}<div class="card-content"><div class="card-meta"><span class="badge">${escapeHtml(label(entry))}</span><span class="card-author">${escapeHtml(entry.author)}</span></div>
+  return `<article class="card"${hasMedia(entry) ? '' : ' data-source-only'}>${media}${saveButton(entry)}<div class="card-content"><div class="card-meta"><span class="badge">${escapeHtml(label(entry))}</span><span class="card-author">${escapeHtml(entry.author)}</span></div>
     <h3><button type="button" data-open="${entry.id}">${escapeHtml(entry.title)}</button></h3><p>${escapeHtml(entry.summary)}</p><div class="card-actions">${action}</div></div></article>`;
 }
 
@@ -283,7 +335,7 @@ function matchingEntries() {
   const found = entries.filter(entry => {
     const sectionMatches = state.section === 'all' || (state.section === 'saved' ? saved.has(entry.id) : entry.categories.includes(state.section));
     const content = searchText([entry.title, entry.author, entry.summary, ...entry.tags].join(' '));
-    return sectionMatches && (!group || group.ids.includes(entry.id)) && (!state.tag || entry.tags.includes(state.tag)) && parts.every(part => content.includes(part));
+    return sectionMatches && (!state.media || hasMedia(entry)) && (!group || group.ids.includes(entry.id)) && (!state.tag || entry.tags.includes(state.tag)) && parts.every(part => content.includes(part));
   });
   if (state.sort === 'recent') found.sort((first, second) => second.added.localeCompare(first.added));
   return found;
@@ -295,7 +347,8 @@ function renderResults(appendingFrom = 0) {
   const activeFilter = byId('active-filter');
   byId('catalog-title').textContent = group?.title ?? headings[state.section];
   byId('result-count').textContent = found.length;
-  byId('discovery').hidden = state.section !== 'all' || Boolean(state.query.trim() || state.tag || group);
+  byId('discovery').hidden = state.section !== 'all' || Boolean(state.query.trim() || state.tag || state.media || group);
+  byId('with-media').setAttribute('aria-pressed', String(state.media));
   activeFilter.hidden = !state.tag;
   activeFilter.innerHTML = state.tag ? `<button type="button" class="tag" data-clear-tag aria-label="Clear filter ${escapeHtml(state.tag)}">${escapeHtml(state.tag)} ×</button>` : '';
   results.dataset.view = view;
@@ -351,7 +404,7 @@ function openDetail(id, trigger) {
     <p class="description">${escapeHtml(entry.summary)}</p>
     <div class="detail-actions">${outLink(mainLink, mainLabel, 'button primary')}${entry.code && entry.code !== mainLink ? outLink(entry.code, 'Source code', 'button') : ''}${entry.source !== mainLink && entry.source !== entry.code ? outLink(entry.source, 'Original source', 'button') : ''}${entry.alternate ? outLink(entry.alternate, 'Case details', 'button') : ''}${saveButton(entry, true)}
       <button type="button" class="button" data-share>${icon('link')} Share link</button>${video}</div>
-    <div id="media-slot"><div class="detail-image">${art(entry)}</div>${entry.imageCredit ? `<span class="media-caption">${escapeHtml(entry.imageCredit)}</span>` : ''}</div>
+    <div id="media-slot">${hasMedia(entry) ? `<div class="detail-image">${art(entry)}</div>${entry.imageCredit ? `<span class="media-caption">${escapeHtml(entry.imageCredit)}</span>` : ''}` : ''}</div>
     <div class="tags">${entry.tags.map(tag => `<button type="button" class="tag" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join('')}</div>
     ${entry.prompt ? `<h3>Prompt</h3><pre>${escapeHtml(entry.prompt)}</pre><button type="button" class="button primary" data-prompt="${entry.id}">${icon('copy')} Copy for Codex</button>` : ''}
     ${related.length ? `<h3>Related resources</h3><div class="related">${related.map(item => `<button type="button" class="button" data-open="${item.id}">${escapeHtml(item.title)} <span aria-hidden="true">↗</span></button>`).join('')}</div>` : ''}
@@ -453,9 +506,9 @@ function toggleSaved(entry) {
 }
 
 function renderTheme() {
-  const dark = theme === 'dark';
+  const dark = theme !== 'light';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#10141e' : '#f6f7f3';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#101010' : '#f5f5f5';
   byId('theme').innerHTML = icon(dark ? 'sun' : 'moon');
   byId('theme').setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
 }
@@ -479,6 +532,7 @@ byId('load-more').addEventListener('click', () => {
   visibleCount += PAGE_SIZE;
   renderResults(previousCount);
 });
+byId('with-media').addEventListener('click', () => applyState({ media: !state.media }));
 search.addEventListener('input', () => applyState({ query: search.value }));
 select.addEventListener('change', () => applyState({ sort: select.value }));
 document.addEventListener('keydown', event => {
@@ -495,7 +549,7 @@ document.addEventListener('error', event => {
 dialog.addEventListener('cancel', event => { event.preventDefault(); closeDetail(); });
 dialog.addEventListener('click', event => { if (event.target === dialog) closeDetail(); });
 window.addEventListener('popstate', () => {
-  const linked = new URL(location.href).searchParams.get('item');
+  const linked = resolveId(new URL(location.href).searchParams.get('item'));
   state = readLocation();
   if (dialog.open && !items.has(linked)) closeDetail(false);
   if (items.has(linked)) openDetail(linked);
@@ -505,13 +559,19 @@ window.addEventListener('popstate', () => {
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
-  const { open, section, collection, save, tag, prompt, play, reveal } = button.dataset;
+  const { open, section, collection, save, tag, prompt, play, reveal, deckStep, deckSelect, deckLayout } = button.dataset;
   if (open) openDetail(open, button);
   else if (reveal) revealFrame(button, items.get(reveal));
+  else if (deckStep) setDeckPosition(deckPosition + Number(deckStep));
+  else if (deckSelect) { byId('deck').focus({ preventScroll: true }); setDeckPosition(Number(deckSelect)); }
+  else if (deckLayout) {
+    byId('deck').dataset.layout = deckLayout;
+    for (const control of document.querySelectorAll('[data-deck-layout]')) control.setAttribute('aria-pressed', String(control === button));
+  }
   else if (section) {
-    applyState({ section, collection: '', tag: '', query: '' }, section !== 'all', true);
+    applyState({ section, collection: '', tag: '', query: '', media: false }, section !== 'all', true);
     byId('navigation').querySelector(`[data-section="${section}"]`)?.focus({ preventScroll: true });
-  } else if (collection) applyState({ collection, section: 'all', tag: '', query: '' }, true, true);
+  } else if (collection) applyState({ collection, section: 'all', tag: '', query: '', media: false }, true, true);
   else if (save) toggleSaved(items.get(save));
   else if (tag) { closeDetail(false); applyState({ tag }, true); byId('active-filter').querySelector('button')?.focus({ preventScroll: true }); }
   else if (prompt) {
@@ -521,10 +581,10 @@ document.addEventListener('click', event => {
   else if ('share' in button.dataset) copy(location.href, 'Link copied', button);
   else if ('close' in button.dataset) closeDetail();
   else if ('clearTag' in button.dataset) { applyState({ tag: '' }); search.focus({ preventScroll: true }); }
-  else if ('reset' in button.dataset) { applyState({ section: 'all', tag: '', collection: '', query: '' }, false, true); search.focus(); }
+  else if ('reset' in button.dataset) { applyState({ section: 'all', tag: '', collection: '', query: '', media: false }, false, true); search.focus(); }
   else if (button.id === 'theme') {
     theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    writePreference('theme', theme);
+    writePreference('mono-theme', theme);
     renderTheme();
   } else if (button.id === 'grid-view' || button.id === 'list-view') {
     view = button.id === 'list-view' ? 'list' : 'grid';

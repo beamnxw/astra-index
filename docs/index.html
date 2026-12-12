@@ -4,26 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A curated index of Codex and GPT‑6.3 Astra projects, prompts, engineering playbooks, games, and motion experiments.">
-  <meta name="theme-color" content="#f6f7f3">
+  <meta name="theme-color" content="#101010">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Astra Index — Codex × GPT‑6.3 Astra">
   <meta property="og:description" content="Explore projects, prompts, and engineering workflows for Codex and GPT‑6.3 Astra.">
   <meta property="og:image" content="https://beamnxw.github.io/astra-index/assets/wet-street-tram.webp">
   <title>Astra Index — Codex × GPT‑6.3 Astra</title>
-  <link rel="icon" href="assets/favicon.png">
+  <link rel="icon" href="assets/beamnxw-avatar.webp" type="image/webp">
   <link rel="preload" href="assets/wet-street-tram.webp" as="image" fetchpriority="high">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Manrope:wght@500..800&display=swap">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap">
+  <link rel="stylesheet" href="style.css?v=6">
   <script defer src="community.js?v=1"></script>
-  <script defer src="catalog.js?v=4"></script>
-  <script defer src="app.js?v=6"></script>
+  <script defer src="resources.js?v=1"></script>
+  <script defer src="catalog.js?v=5"></script>
+  <script defer src="app.js?v=7"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to catalog</a>
   <header class="topbar">
-    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">✳</span>Astra<span class="brand-index">Index</span></a>
+    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">✳</span>Astra Index</a>
+    <div class="search-wrap">
+      <label class="visually-hidden" for="search">Search the catalog</label>
+      <span class="search-icon" aria-hidden="true"></span>
+      <input id="search" type="search" placeholder="Search the library" autocomplete="off">
+      <kbd aria-hidden="true">/</kbd>
+    </div>
     <div class="top-actions">
-      <button id="theme" class="icon-button theme-button" type="button" aria-label="Switch to dark theme" title="Toggle theme"></button>
+      <button id="theme" class="icon-button theme-button" type="button" aria-label="Switch to light theme" title="Toggle theme"></button>
       <a id="github" class="top-link" href="../README.md">GitHub ↗</a>
       <a id="submit" class="button button-submit" href="../README.md#contributing"><span aria-hidden="true">＋</span> <span>Submit a resource</span></a>
     </div>
@@ -38,17 +45,11 @@
       <section class="intro" aria-labelledby="title">
         <div class="intro-line"><span class="intro-dot" aria-hidden="true"></span> Codex <span class="intro-times">×</span> GPT‑6.3 Astra</div>
         <h1 id="title">Explore Astra</h1>
-        <p><span id="total-count"></span> projects, prompts, and guides to see what people made and how they made it.</p>
-        <div class="search-wrap">
-          <label class="visually-hidden" for="search">Search the catalog</label>
-          <span class="search-icon" aria-hidden="true"></span>
-          <input id="search" type="search" placeholder="Search projects, prompts, people" autocomplete="off">
-          <kbd aria-hidden="true">/</kbd>
-        </div>
+        <p><span id="total-count"></span> projects, prompts, playbooks, and design tools.</p>
       </section>
 
       <section id="discovery" class="discovery" aria-label="Featured resources">
-        <div id="featured" class="featured"></div>
+        <div id="featured" class="featured" aria-labelledby="featured-title"></div>
         <div class="collections-block">
           <h2>Collections</h2>
           <div id="collections" class="collections"></div>
@@ -59,6 +60,7 @@
         <div class="catalog-head">
           <div class="results-heading"><h2 id="catalog-title">All resources</h2><span id="result-count" class="result-count" aria-live="polite"></span></div>
           <div class="catalog-controls">
+            <button id="with-media" class="button media-filter" type="button" aria-pressed="false">With media</button>
             <label class="visually-hidden" for="sort">Sort resources</label>
             <select id="sort"><option value="recommended">Recommended</option><option value="recent">Recently added</option></select>
             <div class="view-buttons" aria-label="Catalog layout"><button id="grid-view" type="button" aria-label="Grid view" aria-pressed="true"></button><button id="list-view" type="button" aria-label="List view" aria-pressed="false"></button></div>
@@ -72,7 +74,10 @@
         </div>
         <noscript>Enable JavaScript to open the catalog.</noscript>
       </section>
-      <footer class="footer"><span>Astra Index</span><span>An independent index for Codex × GPT‑6.3 Astra.</span><a id="footer-github" href="../README.md">Data and source code ↗</a></footer>
+      <footer class="footer">
+        <div><strong>Astra Index</strong><p>An independent index for Codex × GPT‑6.3 Astra.</p><a id="footer-github" href="../README.md">Data and source code ↗</a></div>
+        <a class="curator" href="https://x.com/beamnxw" target="_blank" rel="noopener noreferrer"><img width="28" height="28" loading="lazy" src="assets/beamnxw-avatar.webp" alt=""><span>by <strong>@beamnxw</strong></span><span aria-hidden="true">↗</span></a>
+      </footer>
     </main>
   </div>
 
