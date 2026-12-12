@@ -5,13 +5,13 @@ const CATALOG = {
     engineering: 'Engineering', solo: 'Solo Companies', teams: 'AI Teams', builds: 'Builds',
     games: 'Games', motion: '3D & Motion', prompts: 'Prompts', official: 'Official',
   },
-  featured: ['cpp-styles', 'afterlight', 'persistent'],
+  featured: ['cpp-styles', 'work-linea-gt-racing-game', 'work-crystal-palace-blender-6-3'],
   collections: [
-    { id: 'first-film', title: 'Your first 3D short', icon: 'cube', cover: 'twelve-steps', ids: ['cpp-styles', 'cpp-skill', 'paper-tram', 'wet-street', 'exploded-view', 'twelve-steps'] },
-    { id: 'solo-builds', title: 'Solo builds', icon: 'rocket', cover: 'pocket-35', ids: ['slopwater', 'aftershock', 'pocket-35', 'chrissy-review', 'snow-globe'] },
-    { id: 'playable', title: 'Playable games', icon: 'game', cover: 'astra-boy', ids: ['slopwater', 'aftershock', 'surf', 'astra-boy'] },
+    { id: 'first-film', title: 'Your first 3D short', icon: 'cube', cover: 'paper-tram', ids: ['cpp-styles', 'cpp-skill', 'paper-tram', 'wet-street', 'exploded-view', 'cloth-prompt', 'twelve-steps', 'wet-enamel'] },
+    { id: 'solo-builds', title: 'Solo builds', icon: 'rocket', cover: 'slopwater', ids: ['slopwater', 'aftershock', 'pocket-35', 'chrissy-review', 'snow-globe'] },
+    { id: 'playable', title: 'Playable games', icon: 'game', cover: 'work-linea-gt-racing-game', ids: ['slopwater', 'aftershock', 'surf', 'astra-boy'] },
     { id: 'codex-starter', title: 'Start building with Codex', icon: 'terminal', ids: ['codex-source', 'persistent', 'agents-md', 'codex-skills', 'codex-sdk'] },
-    { id: 'team-playbooks', title: 'Workflows for AI teams', icon: 'group', ids: ['subagents', 'skills-playbook', 'chrissy-review', 'agents-md', 'handoff-prompt'] },
+    { id: 'team-playbooks', title: 'Workflows for AI teams', icon: 'group', cover: 'chrissy-review', ids: ['subagents', 'skills-playbook', 'chrissy-review', 'agents-md', 'handoff-prompt'] },
   ],
   entries: [
     {
@@ -69,33 +69,45 @@ const CATALOG = {
     {
       id: 'twelve-steps', title: 'Twelve Steps from the Sea', author: 'Peter Gostev', categories: ['motion'], tags: ['C++', 'Short film', 'Rendering'],
       summary: 'A story about returning to Hong Kong, with shot source code, camera work, and score in the repository.',
-      source: 'https://github.com/petergpt/cpp-3d-styles#readme', code: 'https://github.com/petergpt/cpp-3d-styles/tree/main/films/twelve-steps-from-the-sea', added: '2026-12-11',
+      image: 'assets/twelve-steps-cover.webp', imageCredit: 'Concept illustration · Astra Index',
+      source: 'https://github.com/petergpt/cpp-3d-styles/tree/main/films/twelve-steps-from-the-sea', code: 'https://github.com/petergpt/cpp-3d-styles/tree/main/films/twelve-steps-from-the-sea', added: '2026-12-11',
     },
     {
       id: 'parkour', title: 'WWDC24 parkour in C++', author: 'Peter Gostev', categories: ['motion', 'engineering'], tags: ['C++', 'Rendering', 'Camera'],
       summary: 'A camera study in full color, clay, and architectural linework.',
-      source: 'https://github.com/petergpt/cpp-3d-styles#readme', code: 'https://github.com/petergpt/cpp-3d-styles/tree/main/films/parkour', added: '2026-12-11',
+      image: 'assets/parkour-cover.webp', imageCredit: 'Concept illustration · Astra Index',
+      source: 'https://github.com/petergpt/cpp-3d-styles/tree/main/films/parkour', code: 'https://github.com/petergpt/cpp-3d-styles/tree/main/films/parkour', added: '2026-12-11',
     },
     {
       id: 'cpp-skill', title: 'Code to Video (C++)', author: 'Peter Gostev', categories: ['prompts', 'engineering'], tags: ['C++', 'Codex', 'Skill'],
       summary: 'An agent skill for picking a style, adapting a scene, and reviewing frames before the final render.',
+      image: 'assets/cpp-skill-preview.webp', imageCredit: 'The Weight of Half a Sun · Peter Gostev',
       source: 'https://github.com/petergpt/cpp-3d-styles/blob/main/skills/code-to-video-cpp/SKILL.md', added: '2026-12-11',
+    },
+    {
+      id: 'wet-enamel', title: 'Wet enamel and brass', author: 'Peter Gostev', categories: ['motion', 'engineering'], tags: ['C++', 'Materials', 'Lighting'],
+      summary: 'A procedural signal-lamp study where scratches and water beads stay attached to moving metal.',
+      source: 'https://github.com/petergpt/cpp-3d-styles/tree/main/examples/wet-enamel', code: 'https://github.com/petergpt/cpp-3d-styles/tree/main/examples/wet-enamel',
+      image: 'assets/wet-enamel.webp', imageCredit: 'Original project still · Peter Gostev', added: '2026-12-13',
     },
     {
       id: 'paper-tram', title: 'Paper tram', author: 'Astra Index', categories: ['prompts', 'motion'], tags: ['C++', 'Camera', 'Codex'],
       summary: 'An original prompt for an eight-second tram ride through a cardboard night scene.',
+      image: 'assets/paper-tram.webp', imageCredit: 'Concept illustration · Astra Index',
       source: 'https://github.com/petergpt/cpp-3d-styles', externalLabel: 'Technical reference',
       prompt: 'Build an 8-second 3D loop of a paper tram crossing a cardboard viaduct at night. Use matte materials, visible cut edges, warm windows and one overhead pool of light. Use the linked C++ library as a technical reference for code-driven rendering. Keep scene geometry, camera motion and timing separately editable. Show a frame first, then render the loop and include the editable source. Keep camera speed constant and make the loop seam visually continuous.', added: '2026-12-12',
     },
     {
       id: 'wet-street', title: 'A storefront in wet asphalt', author: 'Astra Index', categories: ['prompts', 'motion'], tags: ['C++', 'Rendering', 'Codex'],
       summary: 'An original looping motion brief that tells the story through a puddle reflection.',
+      image: 'assets/wet-street-after.webp', imageCredit: 'Style reference: Wet streets at night · Peter Gostev',
       source: 'https://github.com/petergpt/cpp-3d-styles', externalLabel: 'Technical reference',
       prompt: 'Make a 6-second code-rendered motion study of a rainy sidewalk at dawn. The camera sits nearly at curb height. Tell the action through the reflection of a shop window rippling across a puddle. Start with a static frame, then add one smooth camera move and subtle moving ripples. Deliver source and a preview loop, and check that the reflection moves consistently with the camera.', added: '2026-12-12',
     },
     {
       id: 'exploded-view', title: 'Exploded coffee grinder', author: 'Astra Index', categories: ['prompts', 'motion'], tags: ['Three.js', 'Camera', 'Codex'],
       summary: 'An original product-animation prompt with an interactive view of the parts.',
+      image: 'assets/coffee-grinder.webp', imageCredit: 'Concept illustration · Astra Index',
       source: 'https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra', externalLabel: 'Technical reference',
       prompt: 'Build a 10-second editable Three.js animation of a hand-cranked coffee grinder. Show the assembled object, separate the parts along the assembly axis, then hold the exploded view long enough to read three unobtrusive labels. End by reassembling the grinder in reverse order. Make the assembly stage adjustable with a scrubber. Verify that the labels remain legible at mobile width.', added: '2026-12-12',
     },
@@ -203,6 +215,7 @@ const CATALOG = {
     {
       id: 'cloth-prompt', title: 'Kinetic cloth study', author: 'Astra Index', categories: ['prompts', 'motion'], tags: ['Blender', 'Lighting', 'Codex'],
       summary: 'A direction brief for a looping product shot with cloth, controlled lighting, and editable timing.',
+      image: 'assets/kinetic-cloth.webp', imageCredit: 'Concept illustration · Astra Index',
       source: 'https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra', externalLabel: 'Technical reference',
       prompt: 'Create a 7-second Blender motion study of an ivory fabric banner floating around a brushed aluminum object. Use one side light and a dark matte stage. Animate a single fold through the frame, keep the product silhouette legible, and make the first and last frames match. Deliver the editable scene and a short preview. Include the frame range and camera settings so I can make a second take.', added: '2026-12-12',
     },
@@ -223,5 +236,17 @@ const CATALOG = {
     },
   ],
 };
+
+const communityCatalog = typeof module !== 'undefined' ? require('./community.js') : COMMUNITY;
+const recommendedOrder = new Map([
+  'slopwater', 'paris-metro', 'sutro-baths', 'chrissy-review', 'paper-tram', 'pocket-35',
+  'work-linea-gt-racing-game', 'work-crystal-palace-blender-6-3', 'cpp-skill', 'aftershock',
+  'persistent', 'exploded-view', 'launch-film', 'twelve-steps', 'parkour',
+  'wet-street', 'cloth-prompt', 'wet-enamel', 'cpp-styles',
+].map((id, index) => [id, index]));
+const recommendation = entry => recommendedOrder.get(entry.id) ?? recommendedOrder.size;
+CATALOG.entries = CATALOG.entries.map(entry => ({ ...communityCatalog.media[entry.id], ...entry }))
+  .concat(communityCatalog.additions)
+  .sort((first, second) => recommendation(first) - recommendation(second));
 
 if (typeof module !== 'undefined') module.exports = CATALOG;

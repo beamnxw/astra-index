@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A curated index of Codex and GPT‑6.3 Astra projects, prompts, engineering playbooks, games, and motion experiments.">
-  <meta name="theme-color" content="#f3f1ec">
+  <meta name="theme-color" content="#f6f7f3">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Astra Index — Codex × GPT‑6.3 Astra">
   <meta property="og:description" content="Explore projects, prompts, and engineering workflows for Codex and GPT‑6.3 Astra.">
@@ -12,10 +12,11 @@
   <title>Astra Index — Codex × GPT‑6.3 Astra</title>
   <link rel="icon" href="assets/favicon.png">
   <link rel="preload" href="assets/wet-street-tram.webp" as="image" fetchpriority="high">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;650;700&family=Manrope:wght@500;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=4">
-  <script defer src="catalog.js?v=3"></script>
-  <script defer src="app.js?v=5"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Manrope:wght@500..800&display=swap">
+  <link rel="stylesheet" href="style.css?v=5">
+  <script defer src="community.js?v=1"></script>
+  <script defer src="catalog.js?v=4"></script>
+  <script defer src="app.js?v=6"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to catalog</a>
@@ -31,14 +32,13 @@
   <div class="shell">
     <aside class="sidebar" aria-label="Catalog sections">
       <nav id="navigation" class="navigation" aria-label="Browse the catalog"></nav>
-      <div class="sidebar-note"><span class="note-dot" aria-hidden="true"></span> Open catalog on GitHub</div>
     </aside>
 
     <main id="main" tabindex="-1">
       <section class="intro" aria-labelledby="title">
         <div class="intro-line"><span class="intro-dot" aria-hidden="true"></span> Codex <span class="intro-times">×</span> GPT‑6.3 Astra</div>
-        <h1 id="title">Built with <em>Astra</em><span class="title-dot">.</span></h1>
-        <p>Explore what people built, how they built it, and what you can use in your next project.</p>
+        <h1 id="title">Explore Astra</h1>
+        <p><span id="total-count"></span> projects, prompts, and guides to see what people made and how they made it.</p>
         <div class="search-wrap">
           <label class="visually-hidden" for="search">Search the catalog</label>
           <span class="search-icon" aria-hidden="true"></span>
@@ -66,6 +66,10 @@
         </div>
         <div id="active-filter" class="active-filter" hidden></div>
         <div id="results" class="results"></div>
+        <div id="pagination" class="pagination" hidden>
+          <span id="page-count" aria-live="polite"></span>
+          <button id="load-more" type="button" class="button">Show more</button>
+        </div>
         <noscript>Enable JavaScript to open the catalog.</noscript>
       </section>
       <footer class="footer"><span>Astra Index</span><span>An independent index for Codex × GPT‑6.3 Astra.</span><a id="footer-github" href="../README.md">Data and source code ↗</a></footer>

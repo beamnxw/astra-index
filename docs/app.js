@@ -12,8 +12,8 @@ const toast = byId('toast');
 const select = byId('sort');
 const navSymbols = { all: 'grid', engineering: 'terminal', solo: 'rocket', teams: 'group', builds: 'layers', games: 'game', motion: 'cube', prompts: 'quote', official: 'book', saved: 'bookmark' };
 const headings = { all: 'All resources', ...categories, saved: 'Saved' };
-const prefersDark = matchMedia('(prefers-color-scheme: dark)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const PAGE_SIZE = 24;
 const revealObserver = 'IntersectionObserver' in window ? new IntersectionObserver(changes => {
   for (const change of changes) {
     if (!change.isIntersecting) continue;
@@ -40,6 +40,7 @@ const saved = new Set(Array.isArray(storedSaved) ? storedSaved.filter(id => item
 let view = readPreference('view', 'grid') === 'list' ? 'list' : 'grid';
 let theme = readPreference('theme', null);
 let state = readLocation();
+let visibleCount = PAGE_SIZE;
 const initialDetail = new URL(location.href).searchParams.get('item');
 
 function readLocation() {
@@ -82,16 +83,17 @@ function icon(name) {
 function label(entry) { return categories[entry.categories[0]]; }
 
 function art(entry, className = '') {
-  const picture = entry.image ?? entry.poster;
+  const youtube = /^[\w-]{11}$/.test(entry.video ?? '') ? `https://i.ytimg.com/vi/${entry.video}/mqdefault.jpg` : '';
+  const picture = entry.image || entry.poster || youtube;
   const category = entry.categories[0];
-  const sample = entry.prompt?.match(/^[^.!?]+[.!?]/)?.[0];
   const source = new URL(entry.source).hostname.replace(/^www\./, '');
   return `<span class="resource-art ${className}" aria-hidden="true">
-    <span class="resource-plate" data-kind="${category}">
-      <span class="plate-heading">${icon(navSymbols[category])}<span>${escapeHtml(source)}</span></span>
-      ${sample ? `<span class="plate-excerpt">${escapeHtml(sample)}</span>` : `<span class="plate-tags">${entry.tags.map(tag => `<span>${escapeHtml(tag)}</span>`).join('')}</span>`}
+    <span class="source-cover" data-kind="${category}">
+      <span class="cover-symbol">${icon(navSymbols[category])}</span>
+      <span class="cover-type">${escapeHtml(source)}</span>
+      <span class="cover-title">${escapeHtml(entry.title)}</span>
     </span>
-    ${picture ? `<img class="resource-image" src="${escapeHtml(picture)}" loading="lazy" decoding="async" alt="">` : ''}
+    ${picture ? `<img class="resource-image" src="${escapeHtml(picture)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="">` : ''}
   </span>`;
 }
 
@@ -133,9 +135,9 @@ function renderDiscovery() {
       <div class="hero-content"><h2>${escapeHtml(hero.title)}</h2><p>${escapeHtml(hero.summary)}</p>
       <div class="card-actions"><button type="button" class="button" data-open="${hero.id}">Explore <span aria-hidden="true">↗</span></button>${outLink(hero.code ?? hero.source, 'Code & recipes', 'button hero-secondary')}${hero.revealImages?.length > 1 ? `<button type="button" class="button hero-secondary reveal-button" data-reveal="${hero.id}">${icon('play')} Reveal frame</button>` : ''}</div></div>
     </article>` + mini.map(entry => `<article class="mini">
-      <div class="mini-content"><span class="badge">${escapeHtml(label(entry))}</span><h3>${escapeHtml(entry.title)}</h3><p>${escapeHtml(entry.summary)}</p>
-      <button type="button" class="text-link" data-open="${entry.id}">Quick view <span aria-hidden="true">↗</span></button></div>
-      <div class="mini-art" aria-hidden="true">${art(entry)}</div>
+      <button type="button" class="mini-button" data-open="${entry.id}">
+        ${art(entry, 'mini-art')}<span class="mini-content"><span class="mini-category">${escapeHtml(label(entry))}</span><strong>${escapeHtml(entry.title)}</strong></span><span class="mini-arrow" aria-hidden="true">↗</span>
+      </button>
     </article>`).join('');
   }
   byId('collections').innerHTML = collections.map(collection => `<button type="button" class="collection" data-collection="${collection.id}">${art(items.get(collection.cover ?? collection.ids[0]), 'collection-art')}<span class="collection-icon">${icon(collection.icon)}</span><span>${escapeHtml(collection.title)}</span><span class="collection-arrow" aria-hidden="true">↗</span></button>`).join('');
@@ -267,11 +269,12 @@ async function revealFrame(button, entry) {
 }
 
 function renderCard(entry) {
-  const media = `<button type="button" class="card-media" data-open="${entry.id}" aria-label="Open ${escapeHtml(entry.title)}">${art(entry)}<span class="media-open" aria-hidden="true">↗</span></button>`;
+  const illustration = entry.imageCredit?.startsWith('Concept illustration');
+  const mediaIndicator = illustration ? '<span class="cover-credit">Illustration</span>' : entry.previewVideo || entry.video ? `<span class="media-kind" aria-hidden="true">${icon('play')}</span>` : '';
+  const media = `<button type="button" class="card-media" data-open="${entry.id}" aria-label="Preview ${escapeHtml(entry.title)}">${art(entry)}${mediaIndicator}</button>`;
   const action = entry.demo ? outLink(entry.demo, mediaLabel(entry)) : entry.prompt ? `<button class="text-link" type="button" data-prompt="${entry.id}">Copy for Codex <span aria-hidden="true">↗</span></button>` : outLink(entry.code ?? entry.source, entry.externalLabel ?? (entry.code ? 'Source code' : 'Original source'));
-  return `<article class="card">${saveButton(entry)}<div>${media}<span class="badge">${escapeHtml(label(entry))}</span>
-    <h3><button type="button" data-open="${entry.id}">${escapeHtml(entry.title)}</button></h3><p class="card-author">${escapeHtml(entry.author)}</p><p>${escapeHtml(entry.summary)}</p></div>
-    <div class="card-actions">${action}<button class="text-link card-quick" type="button" data-open="${entry.id}">Quick view</button></div></article>`;
+  return `<article class="card">${media}${saveButton(entry)}<div class="card-content"><div class="card-meta"><span class="badge">${escapeHtml(label(entry))}</span><span class="card-author">${escapeHtml(entry.author)}</span></div>
+    <h3><button type="button" data-open="${entry.id}">${escapeHtml(entry.title)}</button></h3><p>${escapeHtml(entry.summary)}</p><div class="card-actions">${action}</div></div></article>`;
 }
 
 function matchingEntries() {
@@ -286,7 +289,7 @@ function matchingEntries() {
   return found;
 }
 
-function renderResults() {
+function renderResults(appendingFrom = 0) {
   const found = matchingEntries();
   const group = collections.find(collection => collection.id === state.collection);
   const activeFilter = byId('active-filter');
@@ -298,17 +301,24 @@ function renderResults() {
   results.dataset.view = view;
   byId('grid-view').setAttribute('aria-pressed', String(view === 'grid'));
   byId('list-view').setAttribute('aria-pressed', String(view === 'list'));
-  revealObserver?.disconnect();
+  if (!appendingFrom) revealObserver?.disconnect();
   if (found.length) {
-    results.innerHTML = found.map(renderCard).join('');
-    if (!state.query.trim() && !reducedMotion.matches) results.querySelectorAll('.card').forEach(card => revealObserver?.observe(card));
+    const markup = found.slice(appendingFrom, visibleCount).map(renderCard).join('');
+    if (appendingFrom) results.insertAdjacentHTML('beforeend', markup);
+    else results.innerHTML = markup;
+    if (!state.query.trim() && !reducedMotion.matches) Array.from(results.children).slice(appendingFrom).forEach(card => revealObserver?.observe(card));
   } else {
     const noSaved = state.section === 'saved' && !saved.size;
     results.innerHTML = `<div class="empty"><h3>${noSaved ? 'Nothing saved yet' : 'No matches'}</h3><p>${noSaved ? 'Use the bookmark button on any resource to save it here.' : 'Try a different search or clear your filters.'}</p><button type="button" class="button" data-reset>All resources</button></div>`;
   }
+  const shown = Math.min(visibleCount, found.length);
+  byId('pagination').hidden = shown === found.length;
+  byId('page-count').textContent = `Showing ${shown} of ${found.length}`;
+  if (appendingFrom) results.children[appendingFrom]?.querySelector('h3 button').focus();
 }
 
 function applyState(changes, jump = false, updateNavigation = false) {
+  visibleCount = PAGE_SIZE;
   Object.assign(state, changes);
   if (search.value !== state.query) search.value = state.query;
   select.value = state.sort;
@@ -334,14 +344,14 @@ function openDetail(id, trigger) {
   const related = relatedEntries(entry);
   const mainLink = entry.demo ?? entry.source;
   const mainLabel = entry.demo ? mediaLabel(entry) : entry.externalLabel ?? 'Open original source';
-  const video = entry.video ? `<button class="button" type="button" data-play="${entry.id}">${icon('play')} Play preview</button>` : '';
+  const video = entry.previewVideo || entry.video ? `<button class="button" type="button" data-play="${entry.id}">${icon('play')} Play preview</button>` : '';
   detailBody.innerHTML = `<div class="detail-inner">
     <div class="detail-head"><div><span class="badge">${escapeHtml(label(entry))}</span><h2 id="detail-title">${escapeHtml(entry.title)}</h2><p class="byline">${escapeHtml(entry.author)}</p></div>
       <button type="button" class="icon-button" data-close aria-label="Close">${icon('close')}</button></div>
     <p class="description">${escapeHtml(entry.summary)}</p>
     <div class="detail-actions">${outLink(mainLink, mainLabel, 'button primary')}${entry.code && entry.code !== mainLink ? outLink(entry.code, 'Source code', 'button') : ''}${entry.source !== mainLink && entry.source !== entry.code ? outLink(entry.source, 'Original source', 'button') : ''}${entry.alternate ? outLink(entry.alternate, 'Case details', 'button') : ''}${saveButton(entry, true)}
       <button type="button" class="button" data-share>${icon('link')} Share link</button>${video}</div>
-    <div class="detail-image">${art(entry)}</div>${entry.imageCredit ? `<span class="media-caption">${escapeHtml(entry.imageCredit)}</span>` : ''}<div id="media-slot"></div>
+    <div id="media-slot"><div class="detail-image">${art(entry)}</div>${entry.imageCredit ? `<span class="media-caption">${escapeHtml(entry.imageCredit)}</span>` : ''}</div>
     <div class="tags">${entry.tags.map(tag => `<button type="button" class="tag" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join('')}</div>
     ${entry.prompt ? `<h3>Prompt</h3><pre>${escapeHtml(entry.prompt)}</pre><button type="button" class="button primary" data-prompt="${entry.id}">${icon('copy')} Copy for Codex</button>` : ''}
     ${related.length ? `<h3>Related resources</h3><div class="related">${related.map(item => `<button type="button" class="button" data-open="${item.id}">${escapeHtml(item.title)} <span aria-hidden="true">↗</span></button>`).join('')}</div>` : ''}
@@ -366,25 +376,29 @@ function closeDetail(restore = true) {
 
 function playPreview(id, trigger) {
   const entry = items.get(id);
-  if (!entry?.video) return;
+  const video = entry?.previewVideo || entry?.video;
+  if (!video) return;
   const slot = byId('media-slot');
-  if (slot.firstChild) return;
-  if (/^[\w-]{11}$/.test(entry.video)) {
+  if (/^[\w-]{11}$/.test(video)) {
     const frame = document.createElement('iframe');
     frame.className = 'detail-video';
     frame.title = `Video — ${entry.title}`;
-    frame.src = `https://www.youtube-nocookie.com/embed/${entry.video}`;
+    frame.src = `https://www.youtube-nocookie.com/embed/${video}`;
     frame.allow = 'encrypted-media; picture-in-picture';
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
     frame.allowFullscreen = true;
-    slot.append(frame);
+    slot.replaceChildren(frame);
     frame.focus();
-  } else if (entry.video.startsWith('https://')) {
+  } else if (video.startsWith('https://')) {
     const player = document.createElement('video');
     player.className = 'detail-video';
     player.controls = true;
-    player.src = entry.video;
-    slot.append(player);
+    player.playsInline = true;
+    player.src = video;
+    player.addEventListener('error', () => {
+      slot.innerHTML = `<p class="description">Preview unavailable. ${outLink(entry.source, 'Watch at the original source')}</p>`;
+    }, { once: true });
+    slot.replaceChildren(player);
     player.focus();
   }
   trigger.disabled = Boolean(slot.firstChild);
@@ -439,9 +453,9 @@ function toggleSaved(entry) {
 }
 
 function renderTheme() {
-  const dark = theme === 'dark' || (theme !== 'light' && prefersDark.matches);
+  const dark = theme === 'dark';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#101820' : '#f3f1ec';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#10141e' : '#f6f7f3';
   byId('theme').innerHTML = icon(dark ? 'sun' : 'moon');
   byId('theme').setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
 }
@@ -449,6 +463,7 @@ function renderTheme() {
 byId('github').href = github;
 byId('footer-github').href = github;
 byId('submit').href = `${github}/issues/new?template=resource.md`;
+byId('total-count').textContent = entries.length;
 byId('grid-view').innerHTML = icon('grid');
 byId('list-view').innerHTML = icon('list');
 document.querySelector('.search-icon').innerHTML = icon('search');
@@ -459,7 +474,11 @@ if (items.has(initialDetail)) detailId = initialDetail;
 applyState({});
 openDetail(initialDetail);
 
-prefersDark.addEventListener('change', renderTheme);
+byId('load-more').addEventListener('click', () => {
+  const previousCount = visibleCount;
+  visibleCount += PAGE_SIZE;
+  renderResults(previousCount);
+});
 search.addEventListener('input', () => applyState({ query: search.value }));
 select.addEventListener('change', () => applyState({ sort: select.value }));
 document.addEventListener('keydown', event => {
@@ -468,7 +487,10 @@ document.addEventListener('keydown', event => {
   search.focus();
 });
 document.addEventListener('error', event => {
-  if (event.target.classList?.contains('resource-image')) event.target.hidden = true;
+  if (event.target.classList?.contains('resource-image')) {
+    event.target.hidden = true;
+    event.target.closest('#media-slot')?.querySelector('.media-caption')?.setAttribute('hidden', '');
+  }
 }, true);
 dialog.addEventListener('cancel', event => { event.preventDefault(); closeDetail(); });
 dialog.addEventListener('click', event => { if (event.target === dialog) closeDetail(); });
