@@ -1,0 +1,17 @@
+{
+  "name": "astra-index",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "esbuild ./src/image-reveal.jsx --bundle --splitting --minify --format=esm --target=es2022 --legal-comments=eof --outdir=docs/assets --chunk-names=fx-[hash]"
+  },
+  "dependencies": {
+    "img-fx": "0.5.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "three": "^0.182.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.0"
+  }
+}

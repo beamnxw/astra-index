@@ -1,8 +1,7 @@
 'use strict';
 
-const { categories, covers, entries, featured, collections, github } = CATALOG;
+const { categories, entries, featured, collections, github } = CATALOG;
 const items = new Map(entries.map(entry => [entry.id, entry]));
-const positions = new Map(entries.map((entry, index) => [entry.id, index]));
 const tags = new Set(entries.flatMap(entry => entry.tags));
 const byId = id => document.getElementById(id);
 const search = byId('search');
@@ -15,7 +14,6 @@ const navSymbols = { all: 'grid', engineering: 'terminal', solo: 'rocket', teams
 const headings = { all: 'All resources', ...categories, saved: 'Saved' };
 const prefersDark = matchMedia('(prefers-color-scheme: dark)');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const pointerMotion = matchMedia('(hover: hover) and (pointer: fine)');
 const revealObserver = 'IntersectionObserver' in window ? new IntersectionObserver(changes => {
   for (const change of changes) {
     if (!change.isIntersecting) continue;
@@ -84,11 +82,17 @@ function icon(name) {
 function label(entry) { return categories[entry.categories[0]]; }
 
 function art(entry, className = '') {
-  if (entry.image) return `<img class="resource-art ${className}" src="${escapeHtml(entry.image)}" loading="lazy" decoding="async" alt="">`;
-  const [sheet, withinSheet] = covers[entry.id] ? [covers[entry.id][0], Number(covers[entry.id].slice(1))] : ['c', positions.get(entry.id) % 16];
-  const column = withinSheet % 4;
-  const row = Math.floor(withinSheet / 4);
-  return `<span class="resource-art art-tile atlas-${sheet} ${className}" style="--art-x:${column};--art-y:${row}" aria-hidden="true"></span>`;
+  const picture = entry.image ?? entry.poster;
+  const category = entry.categories[0];
+  const sample = entry.prompt?.match(/^[^.!?]+[.!?]/)?.[0];
+  const source = new URL(entry.source).hostname.replace(/^www\./, '');
+  return `<span class="resource-art ${className}" aria-hidden="true">
+    <span class="resource-plate" data-kind="${category}">
+      <span class="plate-heading">${icon(navSymbols[category])}<span>${escapeHtml(source)}</span></span>
+      ${sample ? `<span class="plate-excerpt">${escapeHtml(sample)}</span>` : `<span class="plate-tags">${entry.tags.map(tag => `<span>${escapeHtml(tag)}</span>`).join('')}</span>`}
+    </span>
+    ${picture ? `<img class="resource-image" src="${escapeHtml(picture)}" loading="lazy" decoding="async" alt="">` : ''}
+  </span>`;
 }
 
 function searchText(text) {
@@ -122,11 +126,12 @@ function renderDiscovery() {
   if (hero) {
     byId('featured').innerHTML = `<article class="hero-card">
       ${hero.image ? `<img class="hero-image" src="${escapeHtml(hero.image)}" alt="" fetchpriority="high" decoding="async">` : ''}
+      ${hero.revealImages?.length > 1 ? '<div class="hero-reveal" aria-hidden="true"></div>' : ''}
       <div class="hero-overlay" aria-hidden="true"></div>
       <span class="hero-label">${escapeHtml(label(hero))}</span>
       ${hero.imageCredit ? `<span class="hero-credit">${escapeHtml(hero.imageCredit)}</span>` : ''}
       <div class="hero-content"><h2>${escapeHtml(hero.title)}</h2><p>${escapeHtml(hero.summary)}</p>
-      <div class="card-actions"><button type="button" class="button" data-open="${hero.id}">Explore <span aria-hidden="true">↗</span></button>${outLink(hero.code ?? hero.source, 'Code & recipes', 'button hero-secondary')}</div></div>
+      <div class="card-actions"><button type="button" class="button" data-open="${hero.id}">Explore <span aria-hidden="true">↗</span></button>${outLink(hero.code ?? hero.source, 'Code & recipes', 'button hero-secondary')}${hero.revealImages?.length > 1 ? `<button type="button" class="button hero-secondary reveal-button" data-reveal="${hero.id}">${icon('play')} Reveal frame</button>` : ''}</div></div>
     </article>` + mini.map(entry => `<article class="mini">
       <div class="mini-content"><span class="badge">${escapeHtml(label(entry))}</span><h3>${escapeHtml(entry.title)}</h3><p>${escapeHtml(entry.summary)}</p>
       <button type="button" class="text-link" data-open="${entry.id}">Quick view <span aria-hidden="true">↗</span></button></div>
@@ -134,19 +139,131 @@ function renderDiscovery() {
     </article>`).join('');
   }
   byId('collections').innerHTML = collections.map(collection => `<button type="button" class="collection" data-collection="${collection.id}">${art(items.get(collection.cover ?? collection.ids[0]), 'collection-art')}<span class="collection-icon">${icon(collection.icon)}</span><span>${escapeHtml(collection.title)}</span><span class="collection-arrow" aria-hidden="true">↗</span></button>`).join('');
-  const heroCard = byId('featured').querySelector('.hero-card');
-  if (!heroCard) return;
-  let frame = 0;
-  heroCard.addEventListener('pointermove', event => {
-    if (reducedMotion.matches || !pointerMotion.matches) return;
-    const { clientX, clientY } = event;
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
-      const bounds = heroCard.getBoundingClientRect();
-      heroCard.style.setProperty('--spot-x', `${(clientX - bounds.left) / bounds.width * 100}%`);
-      heroCard.style.setProperty('--spot-y', `${(clientY - bounds.top) / bounds.height * 100}%`);
-    });
+}
+
+let webGLCheck;
+function supportsWebGL() {
+  if (!webGLCheck) webGLCheck = new Promise(resolve => {
+    if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') { resolve(false); return; }
+    let probe;
+    try { probe = new Worker('./assets/webgl-check.js?v=2'); }
+    catch { resolve(false); return; }
+    function finish(supported) {
+      clearTimeout(timeout);
+      probe.terminate();
+      resolve(supported);
+    }
+    const timeout = setTimeout(() => finish(false), 1200);
+    probe.addEventListener('message', event => finish(event.data === true), { once: true });
+    probe.addEventListener('error', event => { event.preventDefault(); finish(false); }, { once: true });
   });
+  return webGLCheck;
+}
+
+function revealWithCanvas(host, picture, finish) {
+  const output = document.createElement('canvas');
+  const details = document.createElement('canvas');
+  const mosaic = document.createElement('canvas');
+  const display = output.getContext('2d');
+  const full = details.getContext('2d');
+  const pixels = mosaic.getContext('2d');
+  if (!display || !full || !pixels) return null;
+
+  const aspect = host.clientWidth / Math.max(1, host.clientHeight);
+  output.width = details.width = Math.min(680, Math.max(1, host.clientWidth));
+  output.height = details.height = Math.max(1, Math.round(output.width / aspect));
+  const width = details.width;
+  const height = details.height;
+  const scale = Math.max(width / picture.naturalWidth, height / picture.naturalHeight);
+  const imageWidth = picture.naturalWidth * scale;
+  const imageHeight = picture.naturalHeight * scale;
+  full.drawImage(picture, (width - imageWidth) * .5, (height - imageHeight) * .54, imageWidth, imageHeight);
+  const columns = mosaic.width = 30;
+  const rows = mosaic.height = Math.max(1, Math.round(columns / aspect));
+  pixels.drawImage(details, 0, 0, columns, rows);
+  const cells = Array.from({ length: columns * rows }, (_, index) => {
+    const column = index % columns;
+    const row = Math.floor(index / columns);
+    const x = Math.floor(column * width / columns);
+    const y = Math.floor(row * height / rows);
+    return {
+      x, y, w: Math.floor((column + 1) * width / columns) - x,
+      h: Math.floor((row + 1) * height / rows) - y,
+      at: ((Math.imul(index + 1, 2654435761) >>> 0) / 4294967296) * .8 + column / columns * .18,
+    };
+  });
+
+  host.append(output);
+  host.classList.add('is-active');
+  const started = performance.now();
+  let frame;
+  function paint(time) {
+    const progress = Math.min(1, (time - started) / 620);
+    display.imageSmoothingEnabled = false;
+    display.drawImage(mosaic, 0, 0, width, height);
+    for (const cell of cells) {
+      if (cell.at > progress || !cell.w || !cell.h) continue;
+      display.drawImage(details, cell.x, cell.y, cell.w, cell.h, cell.x, cell.y, cell.w, cell.h);
+    }
+    if (progress === 1) finish();
+    else frame = requestAnimationFrame(paint);
+  }
+  frame = requestAnimationFrame(paint);
+  return () => { cancelAnimationFrame(frame); output.remove(); };
+}
+
+async function revealFrame(button, entry) {
+  if (button.getAttribute('aria-disabled') === 'true') return;
+  const hero = button.closest('.hero-card');
+  const still = hero.querySelector('.hero-image');
+  const host = hero.querySelector('.hero-reveal');
+  const frames = entry.revealImages.map(path => new URL(path, document.baseURI).href);
+  const next = frames[(frames.indexOf(still.src) + 1) % frames.length];
+  const ready = new Image();
+  ready.src = next;
+  button.setAttribute('aria-disabled', 'true');
+  button.setAttribute('aria-busy', 'true');
+  let dispose;
+  let deadline;
+  let complete = false;
+
+  function finish() {
+    if (complete) return;
+    complete = true;
+    clearTimeout(deadline);
+    still.src = next;
+    host.classList.remove('is-active');
+    function reset() {
+      dispose?.();
+      button.removeAttribute('aria-disabled');
+      button.removeAttribute('aria-busy');
+    }
+    if (dispose) window.setTimeout(reset, 245);
+    else reset();
+  }
+
+  try { await ready.decode(); }
+  catch {
+    button.removeAttribute('aria-disabled');
+    button.removeAttribute('aria-busy');
+    flash('This frame could not be loaded');
+    return;
+  }
+  if (reducedMotion.matches) { finish(); return; }
+  if (!await supportsWebGL()) {
+    if (host.clientWidth && host.clientHeight) dispose = revealWithCanvas(host, ready, finish);
+    if (dispose) deadline = setTimeout(finish, 1400);
+    else finish();
+    return;
+  }
+
+  try {
+    deadline = setTimeout(finish, 8000);
+    const { mountImageReveal } = await import('./assets/image-reveal.js?v=3');
+    if (complete) return;
+    host.classList.add('is-active');
+    dispose = mountImageReveal(host, next, { onVisible: finish, onError: finish });
+  } catch { finish(); }
 }
 
 function renderCard(entry) {
@@ -224,7 +341,7 @@ function openDetail(id, trigger) {
     <p class="description">${escapeHtml(entry.summary)}</p>
     <div class="detail-actions">${outLink(mainLink, mainLabel, 'button primary')}${entry.code && entry.code !== mainLink ? outLink(entry.code, 'Source code', 'button') : ''}${entry.source !== mainLink && entry.source !== entry.code ? outLink(entry.source, 'Original source', 'button') : ''}${entry.alternate ? outLink(entry.alternate, 'Case details', 'button') : ''}${saveButton(entry, true)}
       <button type="button" class="button" data-share>${icon('link')} Share link</button>${video}</div>
-    <div class="detail-image">${art(entry)}</div><span class="media-caption">${escapeHtml(entry.imageCredit ?? 'Editorial illustration by Astra Index')}</span><div id="media-slot"></div>
+    <div class="detail-image">${art(entry)}</div>${entry.imageCredit ? `<span class="media-caption">${escapeHtml(entry.imageCredit)}</span>` : ''}<div id="media-slot"></div>
     <div class="tags">${entry.tags.map(tag => `<button type="button" class="tag" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join('')}</div>
     ${entry.prompt ? `<h3>Prompt</h3><pre>${escapeHtml(entry.prompt)}</pre><button type="button" class="button primary" data-prompt="${entry.id}">${icon('copy')} Copy for Codex</button>` : ''}
     ${related.length ? `<h3>Related resources</h3><div class="related">${related.map(item => `<button type="button" class="button" data-open="${item.id}">${escapeHtml(item.title)} <span aria-hidden="true">↗</span></button>`).join('')}</div>` : ''}
@@ -324,7 +441,7 @@ function toggleSaved(entry) {
 function renderTheme() {
   const dark = theme === 'dark' || (theme !== 'light' && prefersDark.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]').content = dark ? '#181a16' : '#f5f3ee';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#101820' : '#f3f1ec';
   byId('theme').innerHTML = icon(dark ? 'sun' : 'moon');
   byId('theme').setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
 }
@@ -350,6 +467,9 @@ document.addEventListener('keydown', event => {
   event.preventDefault();
   search.focus();
 });
+document.addEventListener('error', event => {
+  if (event.target.classList?.contains('resource-image')) event.target.hidden = true;
+}, true);
 dialog.addEventListener('cancel', event => { event.preventDefault(); closeDetail(); });
 dialog.addEventListener('click', event => { if (event.target === dialog) closeDetail(); });
 window.addEventListener('popstate', () => {
@@ -363,8 +483,9 @@ window.addEventListener('popstate', () => {
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
-  const { open, section, collection, save, tag, prompt, play } = button.dataset;
+  const { open, section, collection, save, tag, prompt, play, reveal } = button.dataset;
   if (open) openDetail(open, button);
+  else if (reveal) revealFrame(button, items.get(reveal));
   else if (section) {
     applyState({ section, collection: '', tag: '', query: '' }, section !== 'all', true);
     byId('navigation').querySelector(`[data-section="${section}"]`)?.focus({ preventScroll: true });

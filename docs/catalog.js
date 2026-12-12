@@ -1,16 +1,6 @@
 /* The catalog and editorial collections are maintained here. See ../README.md. */
 const CATALOG = {
   github: 'https://github.com/beamnxw/astra-index',
-  covers: {
-    slopwater: 'a0', persistent: 'a2', aftershock: 'a4', 'paris-metro': 'b11', 'sutro-baths': 'a6',
-    'pocket-35': 'a7', pen: 'a8', every: 'a9', 'chrissy-review': 'a3', 'twelve-steps': 'a11',
-    parkour: 'a10', 'cpp-skill': 'b0', 'paper-tram': 'a5', 'wet-street': 'b1', 'exploded-view': 'b2',
-    launch: 'b6', 'api-model': 'b4', migration: 'b5', 'code-generation': 'b3', 'launch-film': 'b7',
-    tennis: 'b8', 'flowith-index': 'b10', 'jelly-squid': 'b9', afterlight: 'c0', surf: 'c1', 'snow-globe': 'c2',
-    'void-explorer': 'c3', 'engineering-drawings': 'c4', 'codex-source': 'c5', 'codex-skills': 'c6',
-    subagents: 'c7', 'agents-md': 'c8', 'codex-sdk': 'c9', 'skills-playbook': 'c10', 'handoff-prompt': 'c11',
-    'cloth-prompt': 'c12', 'astra-comparisons': 'c13', 'astra-boy': 'c14', 'build-skills': 'c15',
-  },
   categories: {
     engineering: 'Engineering', solo: 'Solo Companies', teams: 'AI Teams', builds: 'Builds',
     games: 'Games', motion: '3D & Motion', prompts: 'Prompts', official: 'Official',
@@ -28,7 +18,8 @@ const CATALOG = {
       id: 'cpp-styles', title: '630 styles for 3D animation', author: 'Peter Gostev', categories: ['motion', 'prompts'], tags: ['C++', 'Rendering', 'Codex'],
       summary: 'Six-second films, visual recipes, and editable C++ scenes for your own story.',
       source: 'https://github.com/petergpt/cpp-3d-styles', demo: 'https://cpp-3d-styles.petergostev.chatgpt.site/', code: 'https://github.com/petergpt/cpp-3d-styles',
-      image: 'assets/tram-cover.webp', imageCredit: 'Illustration by Astra Index', added: '2026-12-11',
+      image: 'assets/wet-street-tram.webp', imageCredit: 'Wet streets at night · Peter Gostev',
+      revealImages: ['assets/wet-street-tram.webp', 'assets/wet-street-after.webp'], added: '2026-12-11',
     },
     {
       id: 'slopwater', title: 'Slopwater', author: 'Theo Browne', categories: ['games', 'solo'], tags: ['Browser', '3D', 'Indie'],
