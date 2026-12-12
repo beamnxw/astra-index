@@ -1,0 +1,353 @@
+'use strict';
+
+const { categories, entries, featured, collections, github } = CATALOG;
+const items = new Map(entries.map(entry => [entry.id, entry]));
+const tags = new Set(entries.flatMap(entry => entry.tags));
+const byId = id => document.getElementById(id);
+const search = byId('search');
+const results = byId('results');
+const dialog = byId('detail');
+const detailBody = byId('detail-body');
+const toast = byId('toast');
+const select = byId('sort');
+const navSymbols = { all: 'grid', engineering: 'terminal', solo: 'rocket', teams: 'group', builds: 'layers', games: 'game', motion: 'cube', prompts: 'quote', official: 'book', saved: 'bookmark' };
+const headings = { all: 'Весь каталог', ...categories, saved: 'Сохранённое' };
+const prefersDark = matchMedia('(prefers-color-scheme: dark)');
+let detailId = null;
+let detailTrigger = null;
+let toastTimer;
+
+function readPreference(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(`astra-index:${key}`)) ?? fallback; }
+  catch { return fallback; }
+}
+
+function writePreference(key, value) {
+  try { localStorage.setItem(`astra-index:${key}`, JSON.stringify(value)); }
+  catch { /* The current session remains usable when storage is disabled. */ }
+}
+
+const storedSaved = readPreference('saved', []);
+const saved = new Set(Array.isArray(storedSaved) ? storedSaved.filter(id => items.has(id)) : []);
+let view = readPreference('view', 'grid') === 'list' ? 'list' : 'grid';
+let theme = readPreference('theme', null);
+let state = readLocation();
+const initialDetail = new URL(location.href).searchParams.get('item');
+
+function readLocation() {
+  const params = new URL(location.href).searchParams;
+  const section = params.get('section');
+  const tag = params.get('tag');
+  const collection = params.get('collection');
+  return {
+    section: Object.hasOwn(headings, section) ? section : 'all',
+    tag: tags.has(tag) ? tag : '',
+    collection: collections.some(group => group.id === collection) ? collection : '',
+    query: params.get('q') ?? '',
+    sort: params.get('sort') === 'recent' ? 'recent' : 'recommended',
+  };
+}
+
+function writeLocation(item = detailId) {
+  const url = new URL(location.href);
+  const params = {
+    section: state.section === 'all' ? '' : state.section,
+    tag: state.tag, collection: state.collection, q: state.query.trim(),
+    sort: state.sort === 'recent' ? 'recent' : '', item,
+  };
+  for (const [key, value] of Object.entries(params)) {
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+  }
+  if (url.href !== location.href) history.replaceState(null, '', url);
+}
+
+function escapeHtml(value = '') {
+  const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  return String(value).replace(/[&<>"']/g, character => entities[character]);
+}
+
+function icon(name) {
+  return `<svg class="icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><use href="assets/icons.svg#${name}"></use></svg>`;
+}
+
+function label(entry) { return categories[entry.categories[0]]; }
+
+function outLink(href, text, className = 'text-link') {
+  return `<a class="${className}" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)} <span aria-hidden="true">↗</span></a>`;
+}
+
+function mediaLabel(entry) {
+  return entry.demoLabel || (entry.categories.includes('games') ? 'Играть' : 'Открыть демо');
+}
+
+function saveButton(entry, inDetail = false) {
+  const active = saved.has(entry.id);
+  const caption = active ? 'Убрать из сохранённого' : 'Сохранить';
+  const className = inDetail ? 'button detail-save' : 'icon-button card-save';
+  return `<button type="button" class="${className}" data-save="${entry.id}" aria-label="${caption}" title="${caption}" aria-pressed="${active}">${icon('bookmark')}${inDetail ? escapeHtml(caption) : ''}</button>`;
+}
+
+function renderNavigation() {
+  byId('navigation').innerHTML = Object.entries(headings).map(([key, title]) => {
+    const count = key === 'saved' ? saved.size : key === 'all' ? entries.length : entries.filter(entry => entry.categories.includes(key)).length;
+    return `<button type="button" class="nav-button${key === 'saved' ? ' saved-nav' : ''}" data-section="${key}" aria-current="${state.section === key && !state.collection}">${icon(navSymbols[key])}<span>${title}</span><span class="nav-count" aria-hidden="true">${count}</span></button>`;
+  }).join('');
+}
+
+function renderDiscovery() {
+  const [hero, ...mini] = featured.map(id => items.get(id)).filter(Boolean);
+  if (hero) {
+    byId('featured').innerHTML = `<article class="hero-card">
+      ${hero.image ? `<img class="hero-image" src="${escapeHtml(hero.image)}" alt="" fetchpriority="high" decoding="async">` : ''}
+      <div class="hero-overlay" aria-hidden="true"></div>
+      <span class="hero-label">${escapeHtml(label(hero))}</span>
+      ${hero.imageCredit ? `<span class="hero-credit">${escapeHtml(hero.imageCredit)}</span>` : ''}
+      <div class="hero-content"><h2>${escapeHtml(hero.title)}</h2><p>${escapeHtml(hero.summary)}</p>
+      <div class="card-actions"><button type="button" class="button" data-open="${hero.id}">Обзор <span aria-hidden="true">↗</span></button>${outLink(hero.code ?? hero.source, 'Код и рецепты', 'button hero-secondary')}</div></div>
+    </article>` + mini.map(entry => `<article class="mini">
+      <div class="mini-content"><span class="badge">${escapeHtml(label(entry))}</span><h3>${escapeHtml(entry.title)}</h3><p>${escapeHtml(entry.summary)}</p>
+      <button type="button" class="text-link" data-open="${entry.id}">Быстрый просмотр <span aria-hidden="true">↗</span></button></div>
+      <div class="mini-art" aria-hidden="true">${icon(navSymbols[entry.categories[0]])}</div>
+    </article>`).join('');
+  }
+  byId('collections').innerHTML = collections.map(collection => `<button type="button" class="collection" data-collection="${collection.id}"><span class="collection-icon">${icon(collection.icon)}</span>${escapeHtml(collection.title)}<span class="collection-arrow" aria-hidden="true">↗</span></button>`).join('');
+}
+
+function renderCard(entry, index) {
+  const hasMedia = entry.image || entry.categories.some(category => ['games', 'motion'].includes(category));
+  const media = hasMedia ? `<button type="button" class="card-media tone-${index % 3}" data-open="${entry.id}" aria-label="Открыть ${escapeHtml(entry.title)}">${entry.image ? `<img src="${escapeHtml(entry.image)}" loading="lazy" decoding="async" alt="">` : icon(navSymbols[entry.categories[0]])}</button>` : '';
+  return `<article class="card">${saveButton(entry)}<div>${media}<span class="badge">${escapeHtml(label(entry))}</span>
+    <h3><button type="button" data-open="${entry.id}">${escapeHtml(entry.title)}</button></h3><p>${escapeHtml(entry.summary)}</p></div>
+    <div class="card-actions"><button class="text-link" type="button" data-open="${entry.id}">Подробнее <span aria-hidden="true">↗</span></button></div></article>`;
+}
+
+function matchingEntries() {
+  const group = collections.find(collection => collection.id === state.collection);
+  const parts = state.query.toLocaleLowerCase('ru').trim().split(/\s+/).filter(Boolean);
+  const found = entries.filter(entry => {
+    const sectionMatches = state.section === 'all' || (state.section === 'saved' ? saved.has(entry.id) : entry.categories.includes(state.section));
+    const content = [entry.title, entry.author, entry.summary, ...entry.tags].join(' ').toLocaleLowerCase('ru');
+    return sectionMatches && (!group || group.ids.includes(entry.id)) && (!state.tag || entry.tags.includes(state.tag)) && parts.every(part => content.includes(part));
+  });
+  if (state.sort === 'recent') found.sort((first, second) => second.added.localeCompare(first.added));
+  return found;
+}
+
+function renderResults() {
+  const found = matchingEntries();
+  const group = collections.find(collection => collection.id === state.collection);
+  const activeFilter = byId('active-filter');
+  byId('catalog-title').textContent = group?.title ?? headings[state.section];
+  byId('result-count').textContent = found.length;
+  byId('discovery').hidden = state.section !== 'all' || Boolean(state.query.trim() || state.tag || group);
+  activeFilter.hidden = !state.tag;
+  activeFilter.innerHTML = state.tag ? `<button type="button" class="tag" data-clear-tag aria-label="Снять фильтр ${escapeHtml(state.tag)}">${escapeHtml(state.tag)} ×</button>` : '';
+  results.dataset.view = view;
+  byId('grid-view').setAttribute('aria-pressed', String(view === 'grid'));
+  byId('list-view').setAttribute('aria-pressed', String(view === 'list'));
+  if (found.length) results.innerHTML = found.map(renderCard).join('');
+  else {
+    const noSaved = state.section === 'saved' && !saved.size;
+    results.innerHTML = `<div class="empty"><h3>${noSaved ? 'Закладок пока нет' : 'Ничего не найдено'}</h3><p>${noSaved ? 'Сохраните любую находку кнопкой на карточке.' : 'Попробуйте другой запрос или сбросьте фильтры.'}</p><button type="button" class="button" data-reset>Весь каталог</button></div>`;
+  }
+}
+
+function applyState(changes, jump = false, updateNavigation = false) {
+  Object.assign(state, changes);
+  if (search.value !== state.query) search.value = state.query;
+  select.value = state.sort;
+  writeLocation();
+  if (updateNavigation) renderNavigation();
+  renderResults();
+  if (jump) byId('catalog').scrollIntoView({ block: 'nearest' });
+}
+
+function relatedEntries(entry) {
+  return entries.filter(candidate => candidate.id !== entry.id)
+    .map(candidate => ({ candidate, score: candidate.tags.filter(tag => entry.tags.includes(tag)).length }))
+    .filter(result => result.score)
+    .sort((first, second) => second.score - first.score)
+    .slice(0, 3).map(result => result.candidate);
+}
+
+function openDetail(id, trigger) {
+  const entry = items.get(id);
+  if (!entry) return;
+  if (!dialog.open) detailTrigger = trigger;
+  detailId = id;
+  const related = relatedEntries(entry);
+  const mainLink = entry.demo ?? entry.source;
+  const mainLabel = entry.demo ? mediaLabel(entry) : entry.externalLabel ?? 'Открыть источник';
+  const video = entry.video ? `<button class="button" type="button" data-play="${entry.id}">${icon('play')} Смотреть превью</button>` : '';
+  detailBody.innerHTML = `<div class="detail-inner">
+    <div class="detail-head"><div><span class="badge">${escapeHtml(label(entry))}</span><h2 id="detail-title">${escapeHtml(entry.title)}</h2><p class="byline">${escapeHtml(entry.author)}</p></div>
+      <button type="button" class="icon-button" data-close aria-label="Закрыть">${icon('close')}</button></div>
+    <p class="description">${escapeHtml(entry.summary)}</p>
+    <div class="detail-actions">${outLink(mainLink, mainLabel, 'button primary')}${entry.code && entry.code !== mainLink ? outLink(entry.code, 'Код', 'button') : ''}${entry.source !== mainLink && entry.source !== entry.code ? outLink(entry.source, 'Источник', 'button') : ''}${entry.alternate ? outLink(entry.alternate, 'Подробнее о кейсе', 'button') : ''}${saveButton(entry, true)}
+      <button type="button" class="button" data-share>${icon('link')} Ссылка</button>${video}</div>
+    ${entry.image ? `<img class="detail-image" src="${escapeHtml(entry.image)}" alt=""><span class="media-caption">${escapeHtml(entry.imageCredit)}</span>` : ''}<div id="media-slot"></div>
+    <div class="tags">${entry.tags.map(tag => `<button type="button" class="tag" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join('')}</div>
+    ${entry.prompt ? `<h3>Промпт</h3><pre>${escapeHtml(entry.prompt)}</pre><button type="button" class="button primary" data-prompt="${entry.id}">${icon('copy')} Скопировать для Codex</button>` : ''}
+    ${related.length ? `<h3>Похожие находки</h3><div class="related">${related.map(item => `<button type="button" class="button" data-open="${item.id}">${escapeHtml(item.title)} <span aria-hidden="true">↗</span></button>`).join('')}</div>` : ''}
+  </div>`;
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+  detailBody.querySelector('[data-close]').focus();
+  writeLocation();
+}
+
+function closeDetail(restore = true) {
+  if (!dialog.open) return;
+  const previous = detailTrigger;
+  detailId = null;
+  detailTrigger = null;
+  document.body.append(toast);
+  dialog.close();
+  detailBody.replaceChildren();
+  writeLocation();
+  if (restore) (previous?.isConnected ? previous : search).focus({ preventScroll: true });
+}
+
+function playPreview(id, trigger) {
+  const entry = items.get(id);
+  if (!entry?.video) return;
+  const slot = byId('media-slot');
+  if (slot.firstChild) return;
+  if (/^[\w-]{11}$/.test(entry.video)) {
+    const frame = document.createElement('iframe');
+    frame.className = 'detail-video';
+    frame.title = `Видео — ${entry.title}`;
+    frame.src = `https://www.youtube-nocookie.com/embed/${entry.video}`;
+    frame.allow = 'encrypted-media; picture-in-picture';
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    frame.allowFullscreen = true;
+    slot.append(frame);
+    frame.focus();
+  } else if (entry.video.startsWith('https://')) {
+    const player = document.createElement('video');
+    player.className = 'detail-video';
+    player.controls = true;
+    player.src = entry.video;
+    slot.append(player);
+    player.focus();
+  }
+  trigger.disabled = Boolean(slot.firstChild);
+}
+
+function flash(message) {
+  clearTimeout(toastTimer);
+  (dialog.open ? dialog : document.body).append(toast);
+  toast.textContent = message;
+  toastTimer = setTimeout(() => { toast.textContent = ''; }, 2100);
+}
+
+async function copy(value, message, trigger) {
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+    await navigator.clipboard.writeText(value);
+  } catch {
+    const field = document.createElement('textarea');
+    field.value = value;
+    field.className = 'visually-hidden';
+    (dialog.open ? detailBody : document.body).append(field);
+    field.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch { /* The URL or prompt remains selectable. */ }
+    field.remove();
+    trigger.focus();
+    if (!copied) { flash('Буфер обмена недоступен'); return; }
+  }
+  flash(message);
+}
+
+function toggleSaved(entry) {
+  const active = !saved.has(entry.id);
+  if (active) saved.add(entry.id);
+  else saved.delete(entry.id);
+  writePreference('saved', [...saved]);
+  renderNavigation();
+  for (const button of document.querySelectorAll(`[data-save="${entry.id}"]`)) {
+    const replacement = document.createElement('template');
+    replacement.innerHTML = saveButton(entry, button.classList.contains('detail-save'));
+    const next = replacement.content.firstElementChild;
+    const focused = document.activeElement === button;
+    button.replaceWith(next);
+    if (focused) next.focus({ preventScroll: true });
+  }
+  if (state.section === 'saved' && !active) {
+    renderResults();
+    if (!dialog.open) byId('catalog-title').setAttribute('tabindex', '-1');
+    if (!dialog.open) byId('catalog-title').focus({ preventScroll: true });
+  }
+  flash(active ? 'В сохранённом' : 'Убрано из сохранённого');
+}
+
+function renderTheme() {
+  const dark = theme === 'dark' || (theme !== 'light' && prefersDark.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]').content = dark ? '#181a16' : '#f5f3ee';
+  byId('theme').innerHTML = icon(dark ? 'sun' : 'moon');
+  byId('theme').setAttribute('aria-label', dark ? 'Включить светлую тему' : 'Включить тёмную тему');
+}
+
+byId('github').href = github;
+byId('footer-github').href = github;
+byId('submit').href = `${github}/issues/new?template=resource.md`;
+byId('grid-view').innerHTML = icon('grid');
+byId('list-view').innerHTML = icon('list');
+document.querySelector('.search-icon').innerHTML = icon('search');
+renderTheme();
+renderDiscovery();
+renderNavigation();
+if (items.has(initialDetail)) detailId = initialDetail;
+applyState({});
+openDetail(initialDetail);
+
+prefersDark.addEventListener('change', renderTheme);
+search.addEventListener('input', () => applyState({ query: search.value }));
+select.addEventListener('change', () => applyState({ sort: select.value }));
+document.addEventListener('keydown', event => {
+  if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || dialog.open || event.target.closest('input, textarea, select, [contenteditable]')) return;
+  event.preventDefault();
+  search.focus();
+});
+dialog.addEventListener('cancel', event => { event.preventDefault(); closeDetail(); });
+dialog.addEventListener('click', event => { if (event.target === dialog) closeDetail(); });
+window.addEventListener('popstate', () => {
+  const linked = new URL(location.href).searchParams.get('item');
+  state = readLocation();
+  if (dialog.open && !items.has(linked)) closeDetail(false);
+  if (items.has(linked)) openDetail(linked);
+  applyState({}, false, true);
+});
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const { open, section, collection, save, tag, prompt, play } = button.dataset;
+  if (open) openDetail(open, button);
+  else if (section) {
+    applyState({ section, collection: '', tag: '', query: '' }, section !== 'all', true);
+    byId('navigation').querySelector(`[data-section="${section}"]`)?.focus({ preventScroll: true });
+  } else if (collection) applyState({ collection, section: 'all', tag: '', query: '' }, true, true);
+  else if (save) toggleSaved(items.get(save));
+  else if (tag) { closeDetail(false); applyState({ tag }, true); byId('active-filter').querySelector('button')?.focus({ preventScroll: true }); }
+  else if (prompt) {
+    const entry = items.get(prompt);
+    copy(`${entry.prompt}\n\nReference: ${entry.source}`, 'Промпт скопирован', button);
+  } else if (play) playPreview(play, button);
+  else if ('share' in button.dataset) copy(location.href, 'Ссылка скопирована', button);
+  else if ('close' in button.dataset) closeDetail();
+  else if ('clearTag' in button.dataset) { applyState({ tag: '' }); search.focus({ preventScroll: true }); }
+  else if ('reset' in button.dataset) { applyState({ section: 'all', tag: '', collection: '', query: '' }, false, true); search.focus(); }
+  else if (button.id === 'theme') {
+    theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    writePreference('theme', theme);
+    renderTheme();
+  } else if (button.id === 'grid-view' || button.id === 'list-view') {
+    view = button.id === 'list-view' ? 'list' : 'grid';
+    writePreference('view', view);
+    renderResults();
+  }
+});
