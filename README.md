@@ -1,41 +1,52 @@
-# Astra Atlas
+[![GPT 6.3 Astra Atlas](.github/atlas.svg)](https://beamnxw.github.io/astra-index/)
 
-An independent catalog of projects, prompts, and engineering workflows for Codex × GPT‑6.3 Astra, curated by [@beamnxw](https://x.com/beamnxw).
+# GPT 6.3 Astra Atlas
 
-[Browse Astra Atlas](https://beamnxw.github.io/astra-index/) · [Submit a resource](https://github.com/beamnxw/astra-index/issues/new?template=resource.md)
+An independent library of Codex and GPT‑6.3 Astra projects, prompts, and tools, curated by [@beamnxw](https://x.com/beamnxw). Each entry links to its source. The library also includes design references and founder guides you can use alongside Codex.
+
+**[Open the Atlas](https://beamnxw.github.io/astra-index/)** · [Watch videos](https://beamnxw.github.io/astra-index/?media=video) · [Suggest a resource](https://github.com/beamnxw/astra-index/issues/new?template=resource.md) · [Report a problem](https://github.com/beamnxw/astra-index/issues/new?template=bug.md)
+
+## Where to start
+
+- **Make a short film.** Browse [630 animation styles](https://beamnxw.github.io/astra-index/?item=cpp-styles), try the [Paper tram prompt](https://beamnxw.github.io/astra-index/?item=paper-tram), then explore the [full collection](https://beamnxw.github.io/astra-index/?collection=first-film).
+- **Build with agents.** See how [70 agents worked on one monorepo](https://beamnxw.github.io/astra-index/?item=chrissy-review) and try a [parallel regression review](https://beamnxw.github.io/astra-index/?item=brief-handoffs).
+- **Play a game.** Start with [Slopwater](https://beamnxw.github.io/astra-index/?item=slopwater) or [browse playable demos](https://beamnxw.github.io/astra-index/?collection=playable).
+
+## Browse on GitHub
+
+<!-- catalog:start -->
+**348 resources** · **205 videos** · **9 sections**
+
+| Section | Entries | Inside |
+| --- | ---: | --- |
+| [Engineering](library/engineering.md) | 31 | Developer tools, code walkthroughs, and benchmarks |
+| [Solo Companies](library/solo.md) | 15 | Founder journals, launch guides, and product research |
+| [AI Teams](library/teams.md) | 23 | Agent handoffs, orchestration, and review workflows |
+| [Builds](library/builds.md) | 41 | Apps, interactive experiments, and websites |
+| [Games](library/games.md) | 39 | Playable demos, prototypes, and game mechanics |
+| [3D & Motion](library/motion.md) | 109 | Animated shorts, 3D scenes, and editing techniques |
+| [Prompts](library/prompts.md) | 22 | Copyable briefs, skills, and creator breakdowns |
+| [Design Tools](library/design.md) | 42 | Interface references, fonts, icons, and animation tools |
+| [Official](library/official.md) | 26 | OpenAI documentation, SDKs, and releases |
+<!-- catalog:end -->
+
+On the [website](https://beamnxw.github.io/astra-index/), press `/` to search. Select a video cover to play it or a title to read the details. Bookmarks stay in your browser. Use **Share link** to send someone a single entry.
+
+<a id="contributing"></a>
+## Contribute
+
+[Suggest a resource](https://github.com/beamnxw/astra-index/issues/new?template=resource.md) with its original link, creator, and a sentence about what readers can learn or try. For code or catalog changes, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Run locally
 
+The site is ready to serve from `docs/`. No API key is needed.
+
 ```sh
-npm ci
-npm run build
-node --test test/catalog.test.cjs
-python -m http.server 8080 --directory docs
+python -m http.server 8080 --bind 127.0.0.1 --directory docs
 ```
 
-Open `http://localhost:8080` to browse the catalog. Bookmarks and display preferences are stored in the browser.
+Open [localhost:8080](http://127.0.0.1:8080/). For development, see [tests, builds, and publishing](CONTRIBUTING.md#development).
 
-## Catalog data
+## Credits
 
-Choose the section that best describes what the reader will find. Put a playable prototype in Games, a film in 3D & Motion, and a walkthrough of agent collaboration in AI Teams. Reserve Solo Companies for founder resources and Official for OpenAI publications. Use tags for related topics. The nine section counts add up to the full library. Saved is a personal view.
-
-The [catalog file](docs/catalog.js) defines sections, editorial collections, and core resources. The [community index](docs/community.js) adds selected projects and guides from [Flowith’s CC0 Astra index](https://github.com/flowith-ai/awesome-gpt-6.3-astra). The [resources file](docs/resources.js) contains additional creator projects, design tools, founder resources, and technical references. Each record has a unique `id`, a `title`, `author`, one primary section in the categories array, `tags`, a `summary`, a `source`, and an `added` date in `YYYY-MM-DD` format. Optional fields include `demo`, `code`, `video`, `previewVideo`, `image`, `imageCredit`, and `prompt`. A video can be a YouTube ID or a direct HTTPS video URL. Featured entries and collections refer to record IDs.
-
-Link the original project and credit its creators. For a GPT‑6.3 case study, link the creator’s public explanation or an official source. Credit original stills and clips, which can be served directly from the creator’s public media host. Source-only resources use compact cards with their origin. The footer uses profile artwork supplied by @beamnxw.
-
-The [React image reveal](src/image-reveal.jsx) uses Libraries.dev’s `ImageGeneration` and Three.js on the featured image. It loads on demand. A Canvas 2D mosaic handles unavailable or unsuitable WebGL renderers, including the ANGLE D3D11 backend. Reduced motion switches stills directly. `npm run build` writes the static browser bundle to `docs/assets`.
-
-The featured carousel provides Stack, Fan, and Orbit layouts. Browse using its arrows, the left and right keys when the carousel has focus, or a horizontal swipe. Layout transitions follow the system’s reduced-motion preference.
-
-Select Videos to see playable entries. The cover opens playback and the title opens details. Direct streams use native controls and load on demand. Keep the document’s no-referrer policy for embedded media. YouTube frames send the site origin for player identification. When adding a direct clip, include its rounded length in seconds in [durations.js](docs/durations.js). The player uses the actual stream metadata for playback.
-
-Featured stills are from Peter Gostev’s [C++ 3D Styles demo](https://github.com/petergpt/cpp-3d-styles/releases/tag/v1.0.0), scene 503, *Wet streets at night*. The skill cover is scene 113, *The Weight of Half a Sun*. The [film license](docs/assets/cpp-styles-film-license.txt) accompanies the stills. The [Wet enamel and brass example](https://github.com/petergpt/cpp-3d-styles/tree/main/examples/wet-enamel) supplies its own project still under the repository’s MIT No Attribution license.
-
-<a id="contributing"></a>
-## Contribute a resource
-
-Open an issue using the submission template, or propose a data change in a pull request. Include an original source, a short description, and one primary section. When a prompt lives on the creator’s site, link directly to it.
-
-## Publish
-
-GitHub Pages serves `main` from `/docs`. When hosting from a different account, update the `github` value in the catalog and the public links in this README.
+Selected community projects come from [Flowith’s CC0 index](https://github.com/flowith-ai/awesome-gpt-6.3-astra). Creators retain credit for their work. See [media, code, and attribution](CONTRIBUTING.md#credits) for details. This independent project is not affiliated with OpenAI.

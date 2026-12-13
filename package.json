@@ -2,7 +2,12 @@
   "name": "astra-index",
   "version": "1.0.0",
   "private": true,
+  "description": "GPT 6.3 Astra Atlas — independent library of Codex projects, prompts, and tools",
+  "homepage": "https://beamnxw.github.io/astra-index/",
+  "repository": "github:beamnxw/astra-index",
   "scripts": {
+    "library": "node scripts/library.cjs",
+    "test": "node --test && node scripts/library.cjs --check",
     "build": "esbuild ./src/image-reveal.jsx --bundle --splitting --minify --format=esm --target=es2022 --legal-comments=eof --outdir=docs/assets --chunk-names=fx-[hash]"
   },
   "dependencies": {

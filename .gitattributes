@@ -1,0 +1,7 @@
+* text=auto
+*.js text eol=lf
+*.cjs text eol=lf
+*.md text eol=lf
+docs/assets/fx-*.js linguist-generated=true
+docs/assets/image-reveal.js linguist-generated=true
+library/*.md linguist-generated=true

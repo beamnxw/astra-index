@@ -113,7 +113,7 @@ const EXTRA_RESOURCES = [
       "React",
       "WebGL"
     ],
-    "summary": "The pixel-mosaic reveal used in Astra Atlas, with React setup instructions and shader presets.",
+    "summary": "The pixel-mosaic reveal used in GPT 6.3 Astra Atlas, with React setup instructions and shader presets.",
     "externalLabel": "Open resource",
     "added": "2026-12-13",
     "siteIcon": "https://libraries.dev/assets/favicon.svg"
@@ -1916,7 +1916,7 @@ const EXTRA_RESOURCES = [
   {
     "id": "brief-cable",
     "title": "Funicular at blue hour",
-    "author": "Astra Atlas",
+    "author": "GPT 6.3 Astra Atlas",
     "categories": [
       "prompts"
     ],
@@ -1934,7 +1934,7 @@ const EXTRA_RESOURCES = [
   {
     "id": "brief-ink",
     "title": "Ink in a tide pool",
-    "author": "Astra Atlas",
+    "author": "GPT 6.3 Astra Atlas",
     "categories": [
       "prompts"
     ],
@@ -1952,7 +1952,7 @@ const EXTRA_RESOURCES = [
   {
     "id": "brief-letterpress",
     "title": "Letterpress title sequence",
-    "author": "Astra Atlas",
+    "author": "GPT 6.3 Astra Atlas",
     "categories": [
       "prompts"
     ],
@@ -1970,7 +1970,7 @@ const EXTRA_RESOURCES = [
   {
     "id": "brief-game",
     "title": "Lighthouse keeper",
-    "author": "Astra Atlas",
+    "author": "GPT 6.3 Astra Atlas",
     "categories": [
       "prompts"
     ],
@@ -1988,7 +1988,7 @@ const EXTRA_RESOURCES = [
   {
     "id": "brief-motion",
     "title": "Audit a motion system",
-    "author": "Astra Atlas",
+    "author": "GPT 6.3 Astra Atlas",
     "categories": [
       "prompts"
     ],
@@ -2006,7 +2006,7 @@ const EXTRA_RESOURCES = [
   {
     "id": "brief-handoffs",
     "title": "Parallel regression review",
-    "author": "Astra Atlas",
+    "author": "GPT 6.3 Astra Atlas",
     "categories": [
       "prompts"
     ],
@@ -2024,7 +2024,7 @@ const EXTRA_RESOURCES = [
   {
     "id": "brief-founder",
     "title": "First ten customer interviews",
-    "author": "Astra Atlas",
+    "author": "GPT 6.3 Astra Atlas",
     "categories": [
       "prompts"
     ],
