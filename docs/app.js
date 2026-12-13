@@ -62,29 +62,32 @@ function readLocation() {
   const params = new URL(location.href).searchParams;
   const section = params.get('section');
   const tag = params.get('tag');
-  const collection = params.get('collection');
+  const collection = collections.find(group => group.id === params.get('collection'));
   return {
-    section: Object.hasOwn(headings, section) ? section : 'all',
+    section: !collection && Object.hasOwn(headings, section) ? section : 'all',
     tag: tags.has(tag) ? tag : '',
-    collection: collections.some(group => group.id === collection) ? collection : '',
+    collection: collection?.id ?? '',
     query: params.get('q') ?? '',
     sort: params.get('sort') === 'recent' ? 'recent' : 'recommended',
     media: params.get('media') === '1',
+    videos: params.get('media') === 'video',
   };
 }
 
-function writeLocation(item = detailId) {
+function writeLocation(push = false) {
   const url = new URL(location.href);
   const params = {
     section: state.section === 'all' ? '' : state.section,
     tag: state.tag, collection: state.collection, q: state.query.trim(),
-    sort: state.sort === 'recent' ? 'recent' : '', media: state.media ? '1' : '', item,
+    sort: state.sort === 'recent' ? 'recent' : '', media: state.videos ? 'video' : state.media ? '1' : '', item: detailId,
   };
   for (const [key, value] of Object.entries(params)) {
     if (value) url.searchParams.set(key, value);
     else url.searchParams.delete(key);
   }
-  if (url.href !== location.href) history.replaceState(null, '', url);
+  if (url.href === location.href) return;
+  if (push) history.pushState({ fromLibrary: Boolean(detailId) }, '', url);
+  else history.replaceState({ fromLibrary: Boolean(detailId && history.state?.fromLibrary) }, '', url);
 }
 
 function escapeHtml(value = '') {
@@ -98,10 +101,19 @@ function icon(name) {
 
 function label(entry) { return categories[entry.categories[0]]; }
 
+function isYouTube(value) { return /^[\w-]{11}$/.test(value ?? ''); }
+
+function hasVideo(entry) { return Boolean(entry.previewVideo || entry.video); }
+
+function durationLabel(id) {
+  const seconds = DURATIONS[id];
+  return seconds ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : '';
+}
+
 function hasMedia(entry) { return Boolean(entry.image || entry.poster || entry.previewVideo || entry.video); }
 
 function art(entry, className = '') {
-  const youtube = /^[\w-]{11}$/.test(entry.video ?? '') ? `https://i.ytimg.com/vi/${entry.video}/mqdefault.jpg` : '';
+  const youtube = isYouTube(entry.video) ? `https://i.ytimg.com/vi/${entry.video}/mqdefault.jpg` : '';
   const picture = entry.image || entry.poster || youtube;
   const category = entry.categories[0];
   const source = new URL(entry.source).hostname.replace(/^www\./, '');
@@ -333,8 +345,9 @@ async function revealFrame(button, entry) {
 }
 
 function renderCard(entry) {
-  const mediaIndicator = entry.previewVideo || entry.video ? `<span class="media-kind" aria-hidden="true">${icon('play')}</span>` : '';
-  const media = `<button type="button" class="card-media" data-open="${entry.id}" aria-label="Preview ${escapeHtml(entry.title)}">${art(entry)}${mediaIndicator}</button>`;
+  const playable = hasVideo(entry);
+  const mediaIndicator = playable ? `<span class="media-kind" aria-hidden="true">${icon('play')}${durationLabel(entry.id)}</span>` : '';
+  const media = `<button type="button" class="card-media" data-${playable ? 'play' : 'open'}="${entry.id}" aria-label="${playable ? 'Play' : 'Preview'} ${escapeHtml(entry.title)}">${art(entry)}${mediaIndicator}</button>`;
   const action = entry.demo ? outLink(entry.demo, mediaLabel(entry)) : entry.prompt ? `<button class="text-link" type="button" data-prompt="${entry.id}">Copy for Codex <span aria-hidden="true">↗</span></button>` : outLink(entry.code ?? entry.source, entry.externalLabel ?? (entry.code ? 'Source code' : 'Original source'));
   return `<article class="card"${hasMedia(entry) ? '' : ' data-source-only'}>${media}${saveButton(entry)}<div class="card-content"><div class="card-meta"><span class="badge">${escapeHtml(label(entry))}</span><span class="card-author">${escapeHtml(entry.author)}</span></div>
     <h3><button type="button" data-open="${entry.id}">${escapeHtml(entry.title)}</button></h3><p>${escapeHtml(entry.summary)}</p><div class="card-actions">${action}</div></div></article>`;
@@ -345,10 +358,14 @@ function matchingEntries() {
   const parts = searchText(state.query).trim().split(/\s+/).filter(Boolean);
   const found = entries.filter(entry => {
     const sectionMatches = state.section === 'all' || (state.section === 'saved' ? saved.has(entry.id) : entry.categories.includes(state.section));
-    const content = searchText([entry.title, entry.author, label(entry), entry.summary, entry.prompt, ...entry.tags].join(' '));
-    return sectionMatches && (!state.media || hasMedia(entry)) && (!group || group.ids.includes(entry.id)) && (!state.tag || entry.tags.includes(state.tag)) && parts.every(part => content.includes(part));
+    if (!sectionMatches || (state.videos && !hasVideo(entry)) || (state.media && !hasMedia(entry))) return false;
+    if ((group && !group.ids.includes(entry.id)) || (state.tag && !entry.tags.includes(state.tag))) return false;
+    if (!parts.length) return true;
+    const content = searchText([entry.title, entry.author, label(entry), entry.summary, entry.prompt, new URL(entry.source).hostname, ...entry.tags].join(' '));
+    return parts.every(part => content.includes(part));
   });
   if (state.sort === 'recent') found.sort((first, second) => second.added.localeCompare(first.added));
+  else if (group) found.sort((a, b) => group.ids.indexOf(a.id) - group.ids.indexOf(b.id));
   return found;
 }
 
@@ -361,10 +378,13 @@ function renderResults(appendingFrom = 0) {
   note.textContent = notes[state.section] ?? '';
   note.hidden = !note.textContent || Boolean(group);
   byId('result-count').textContent = found.length;
-  byId('discovery').hidden = state.section !== 'all' || Boolean(state.query.trim() || state.tag || state.media || group);
+  byId('discovery').hidden = state.section !== 'all' || Boolean(state.query.trim() || state.tag || state.media || state.videos || group);
+  search.placeholder = group ? 'Search this collection' : state.section === 'all' ? 'Search the library' : 'Search ' + headings[state.section];
   byId('with-media').setAttribute('aria-pressed', String(state.media));
-  activeFilter.hidden = !state.tag;
-  activeFilter.innerHTML = state.tag ? `<button type="button" class="tag" data-clear-tag aria-label="Clear filter ${escapeHtml(state.tag)}">${escapeHtml(state.tag)} ×</button>` : '';
+  byId('videos').setAttribute('aria-pressed', String(state.videos));
+  activeFilter.hidden = !state.tag && !group;
+  activeFilter.innerHTML = (group ? '<button type="button" class="tag" data-reset>← All resources</button>' : '') +
+    (state.tag ? `<button type="button" class="tag" data-clear-tag aria-label="Clear filter ${escapeHtml(state.tag)}">${escapeHtml(state.tag)} ×</button>` : '');
   results.dataset.view = view;
   byId('grid-view').setAttribute('aria-pressed', String(view === 'grid'));
   byId('list-view').setAttribute('aria-pressed', String(view === 'list'));
@@ -376,7 +396,10 @@ function renderResults(appendingFrom = 0) {
     if (!state.query.trim() && !reducedMotion.matches) Array.from(results.children).slice(appendingFrom).forEach(card => revealObserver?.observe(card));
   } else {
     const noSaved = state.section === 'saved' && !saved.size;
-    results.innerHTML = `<div class="empty"><h3>${noSaved ? 'Nothing saved yet' : 'No matches'}</h3><p>${noSaved ? 'Use the bookmark button on any resource to save it here.' : 'Try a different search or clear your filters.'}</p><button type="button" class="button" data-reset>All resources</button></div>`;
+    results.innerHTML = `<div class="empty"><h3>${noSaved ? 'Nothing saved yet' : 'No matches'}</h3><p>${noSaved ? 'Use the bookmark button on any resource to save it here.' : 'Try a different search or clear your filters.'}</p>
+      ${!noSaved ? '<button type="button" class="button" data-clear>Clear filters</button>' : ''}
+      ${state.query.trim() && (group || state.section !== 'all') ? '<button type="button" class="button" data-global>Search all resources</button>' : ''}
+      <button type="button" class="button" data-reset>All resources</button></div>`;
   }
   const shown = Math.min(visibleCount, found.length);
   byId('pagination').hidden = shown === found.length;
@@ -389,10 +412,15 @@ function applyState(changes, jump = false, updateNavigation = false) {
   Object.assign(state, changes);
   if (search.value !== state.query) search.value = state.query;
   select.value = state.sort;
-  writeLocation();
+  writeLocation(updateNavigation);
   if (updateNavigation) renderNavigation();
   renderResults();
   if (jump) byId('catalog').scrollIntoView({ block: 'start', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+}
+
+function browse(section = 'all', collection = '', query = '') {
+  applyState({ section, collection, tag: '', query, media: false, videos: false }, section !== 'all' || Boolean(collection || query), true);
+  if (section === 'all' && !collection && !query) window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
 }
 
 function relatedEntries(entry) {
@@ -406,19 +434,24 @@ function relatedEntries(entry) {
 function openDetail(id, trigger) {
   const entry = items.get(id);
   if (!entry) return;
+  const fromGrid = !dialog.open && Boolean(trigger);
   if (!dialog.open) detailTrigger = trigger;
   detailId = id;
   const related = relatedEntries(entry);
   const mainLink = entry.demo ?? entry.source;
   const mainLabel = entry.demo ? mediaLabel(entry) : entry.externalLabel ?? 'Open original source';
-  const video = entry.previewVideo || entry.video ? `<button class="button" type="button" data-play="${entry.id}">${icon('play')} Play preview</button>` : '';
+  stopPreview();
+
   detailBody.innerHTML = `<div class="detail-inner">
     <div class="detail-head"><div><span class="badge">${escapeHtml(label(entry))}</span><h2 id="detail-title">${escapeHtml(entry.title)}</h2><p class="byline">${escapeHtml(entry.author)}</p></div>
       <button type="button" class="icon-button" data-close aria-label="Close">${icon('close')}</button></div>
+    <div id="media-slot">${mediaPoster(entry)}</div>
+    ${entry.imageCredit ? `<span class="media-caption">${escapeHtml(entry.imageCredit)}</span>` : ''}
     <p class="description">${escapeHtml(entry.summary)}</p>
+
     <div class="detail-actions">${outLink(mainLink, mainLabel, 'button primary')}${entry.code && entry.code !== mainLink ? outLink(entry.code, 'Source code', 'button') : ''}${entry.source !== mainLink && entry.source !== entry.code ? outLink(entry.source, 'Original source', 'button') : ''}${entry.alternate ? outLink(entry.alternate, 'Case details', 'button') : ''}${saveButton(entry, true)}
-      <button type="button" class="button" data-share>${icon('link')} Share link</button>${video}</div>
-    <div id="media-slot">${hasMedia(entry) ? `<div class="detail-image">${art(entry)}</div>${entry.imageCredit ? `<span class="media-caption">${escapeHtml(entry.imageCredit)}</span>` : ''}` : ''}</div>
+      <button type="button" class="button" data-share>${icon('link')} Share link</button></div>
+
     <div class="tags">${entry.tags.map(tag => `<button type="button" class="tag" data-tag="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`).join('')}</div>
     ${entry.prompt ? `<h3>Prompt</h3><pre>${escapeHtml(entry.prompt)}</pre><button type="button" class="button primary" data-prompt="${entry.id}">${icon('copy')} Copy for Codex</button>` : ''}
     ${related.length ? `<h3>Related resources</h3><div class="related">${related.map(item => `<button type="button" class="button" data-open="${item.id}">${escapeHtml(item.title)} <span aria-hidden="true">↗</span></button>`).join('')}</div>` : ''}
@@ -426,49 +459,93 @@ function openDetail(id, trigger) {
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
   detailBody.querySelector('[data-close]').focus();
-  writeLocation();
+  writeLocation(fromGrid);
 }
 
 function closeDetail(restore = true) {
   if (!dialog.open) return;
+  const goBack = restore && history.state?.fromLibrary;
   const previous = detailTrigger;
   detailId = null;
   detailTrigger = null;
   document.body.append(toast);
+  stopPreview();
   dialog.close();
   detailBody.replaceChildren();
-  writeLocation();
+  if (goBack) history.back();
+  else writeLocation();
   if (restore) (previous?.isConnected ? previous : search).focus({ preventScroll: true });
+}
+
+function mediaPoster(entry, failed = false) {
+  if (!hasMedia(entry)) return '';
+  const poster = art(entry);
+  if (!hasVideo(entry)) return `<div class="detail-image">${poster}</div>`;
+  return `<button type="button" class="detail-image" data-play="${entry.id}">
+    ${poster}<span class="play-label">${icon('play')}${failed ? 'Try again' : 'Play preview'}</span>
+  </button>${failed ? '<p class="play-error" role="status">Video could not load. Check your connection and try again.</p>' : ''}`;
+}
+
+function stopPreview() {
+  const player = detailBody.querySelector('video');
+  if (!player) return;
+  player.onerror = null;
+  player.pause();
+  player.removeAttribute('src');
+  player.load();
 }
 
 function playPreview(id, trigger) {
   const entry = items.get(id);
-  const video = entry?.previewVideo || entry?.video;
-  if (!video) return;
+  if (!entry || !hasVideo(entry)) return;
+  if (!dialog.open) openDetail(id, trigger);
   const slot = byId('media-slot');
-  if (/^[\w-]{11}$/.test(video)) {
+  const video = entry.previewVideo || entry.video;
+  const title = 'Video — ' + entry.title;
+
+  function youtube(key) {
     const frame = document.createElement('iframe');
     frame.className = 'detail-video';
-    frame.title = `Video — ${entry.title}`;
-    frame.src = `https://www.youtube-nocookie.com/embed/${video}`;
-    frame.allow = 'encrypted-media; picture-in-picture';
+    frame.title = title;
+    frame.src = `https://www.youtube-nocookie.com/embed/${key}?autoplay=1&playsinline=1`;
+    frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
     frame.allowFullscreen = true;
     slot.replaceChildren(frame);
-    frame.focus();
-  } else if (video.startsWith('https://')) {
-    const player = document.createElement('video');
-    player.className = 'detail-video';
-    player.controls = true;
-    player.playsInline = true;
-    player.src = video;
-    player.addEventListener('error', () => {
-      slot.innerHTML = `<p class="description">Preview unavailable. ${outLink(entry.source, 'Watch at the original source')}</p>`;
-    }, { once: true });
-    slot.replaceChildren(player);
-    player.focus();
+    frame.focus({ preventScroll: true });
   }
-  trigger.disabled = Boolean(slot.firstChild);
+
+  if (isYouTube(video)) {
+    youtube(video);
+    return;
+  }
+  const player = document.createElement('video');
+  player.className = 'detail-video';
+  player.setAttribute('aria-label', title);
+  player.controls = true;
+  player.playsInline = true;
+  if (entry.image) player.poster = entry.image;
+  player.onloadedmetadata = () => {
+    if (player.videoWidth && player.videoHeight) {
+      player.style.setProperty('--ratio', player.videoWidth + ' / ' + player.videoHeight);
+    }
+  };
+  player.onerror = () => {
+    if (!player.isConnected) return;
+    if (isYouTube(entry.video)) {
+      youtube(entry.video);
+      return;
+    }
+    slot.innerHTML = mediaPoster(entry, true);
+    slot.querySelector('button').focus({ preventScroll: true });
+  };
+  slot.replaceChildren(player);
+  player.src = video;
+  player.focus({ preventScroll: true });
+  // Start during the original tap. Keep native controls usable if autoplay is restricted.
+  player.play().catch(error => {
+    if (error.name === 'NotAllowedError' && player.isConnected) flash('Press play to start the video');
+  });
 }
 
 function flash(message) {
@@ -511,7 +588,7 @@ function toggleSaved(entry) {
     button.replaceWith(next);
     if (focused) next.focus({ preventScroll: true });
   }
-  if (state.section === 'saved' && !active) {
+  if (state.section === 'saved') {
     renderResults();
     if (!dialog.open) byId('catalog-title').setAttribute('tabindex', '-1');
     if (!dialog.open) byId('catalog-title').focus({ preventScroll: true });
@@ -546,8 +623,13 @@ byId('load-more').addEventListener('click', () => {
   visibleCount += PAGE_SIZE;
   renderResults(previousCount);
 });
-byId('with-media').addEventListener('click', () => applyState({ media: !state.media }));
-search.addEventListener('input', () => applyState({ query: search.value }));
+byId('with-media').addEventListener('click', () => applyState({ media: !state.media, videos: false }, true));
+byId('videos').addEventListener('click', () => applyState({ videos: !state.videos, media: false }, true));
+search.addEventListener('input', () => {
+  applyState({ query: search.value });
+  if (byId('discovery').hidden) byId('catalog').scrollIntoView({ block: 'start' });
+  else window.scrollTo(0, 0);
+});
 select.addEventListener('change', () => applyState({ sort: select.value }));
 document.addEventListener('keydown', event => {
   if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || dialog.open || event.target.closest('input, textarea, select, [contenteditable]')) return;
@@ -558,17 +640,26 @@ document.addEventListener('error', event => {
   if (event.target.classList?.contains('site-icon')) event.target.remove();
   if (event.target.classList?.contains('resource-image')) {
     event.target.hidden = true;
-    event.target.closest('#media-slot')?.querySelector('.media-caption')?.setAttribute('hidden', '');
+    if (event.target.closest('#media-slot')) detailBody.querySelector('.media-caption')?.setAttribute('hidden', '');
   }
 }, true);
 dialog.addEventListener('cancel', event => { event.preventDefault(); closeDetail(); });
 dialog.addEventListener('click', event => { if (event.target === dialog) closeDetail(); });
 window.addEventListener('popstate', () => {
   const linked = resolveId(new URL(location.href).searchParams.get('item'));
-  state = readLocation();
-  if (dialog.open && !items.has(linked)) closeDetail(false);
+  const next = readLocation();
+  const changed = Object.keys(next).some(key => state[key] !== next[key]);
+  state = next;
+  if (dialog.open && !items.has(linked)) {
+    const previous = detailTrigger;
+    closeDetail(false);
+    if (previous?.isConnected) previous.focus({ preventScroll: true });
+  }
   if (items.has(linked)) openDetail(linked);
-  applyState({}, false, true);
+  if (changed) {
+    renderNavigation();
+    applyState({});
+  }
 });
 
 document.addEventListener('click', event => {
@@ -584,19 +675,30 @@ document.addEventListener('click', event => {
     for (const control of document.querySelectorAll('[data-deck-layout]')) control.setAttribute('aria-pressed', String(control === button));
   }
   else if (section) {
-    applyState({ section, collection: '', tag: '', query: '', media: false }, section !== 'all', true);
+    browse(section);
     byId('navigation').querySelector(`[data-section="${section}"]`)?.focus({ preventScroll: true });
-  } else if (collection) applyState({ collection, section: 'all', tag: '', query: '', media: false }, true, true);
+  } else if (collection) browse('all', collection);
   else if (save) toggleSaved(items.get(save));
-  else if (tag) { closeDetail(false); applyState({ tag }, true); byId('active-filter').querySelector('button')?.focus({ preventScroll: true }); }
+  else if (tag) {
+    closeDetail(false);
+    applyState({ section: 'all', collection: '', tag, query: '', videos: false, media: false }, true);
+    renderNavigation();
+    byId('active-filter').querySelector('button')?.focus({ preventScroll: true });
+  }
   else if (prompt) {
     const entry = items.get(prompt);
     copy(`${entry.prompt}\n\nReference: ${entry.source}`, 'Prompt copied', button);
   } else if (play) playPreview(play, button);
-  else if ('share' in button.dataset) copy(location.href, 'Link copied', button);
+  else if ('share' in button.dataset) {
+    const link = new URL(location.pathname, location.origin);
+    link.searchParams.set('item', detailId);
+    copy(link.href, 'Link copied', button);
+  }
   else if ('close' in button.dataset) closeDetail();
-  else if ('clearTag' in button.dataset) { applyState({ tag: '' }); search.focus({ preventScroll: true }); }
-  else if ('reset' in button.dataset) { applyState({ section: 'all', tag: '', collection: '', query: '', media: false }, false, true); search.focus(); }
+  else if ('clearTag' in button.dataset) { applyState({ tag: '' }, true); search.focus({ preventScroll: true }); }
+  else if ('clear' in button.dataset) { applyState({ query: '', tag: '', media: false, videos: false }, true); search.focus({ preventScroll: true }); }
+  else if ('global' in button.dataset) { browse('all', '', state.query); search.focus({ preventScroll: true }); }
+  else if ('reset' in button.dataset) { browse(); search.focus({ preventScroll: true }); }
   else if (button.id === 'theme') {
     theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
     writePreference('mono-theme', theme);

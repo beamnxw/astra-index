@@ -75,6 +75,7 @@ const CATALOG = {
     },
     {
       id: 'parkour', title: 'WWDC24 parkour in C++', author: 'Peter Gostev', categories: ['motion'], tags: ['C++', 'Rendering', 'Camera'],
+      previewVideo: 'https://video.twimg.com/amplify_video/2131487348881809411/vid/avc1/1920x2400/OR9oxrlgjmbt3ssF.mp4',
       summary: 'A camera study in full color, clay, and architectural linework.',
       demo: 'https://x.com/petergostev/status/2131487507871322476', demoLabel: 'Watch comparison',
       image: 'https://pbs.twimg.com/amplify_video_thumb/2131487348881809411/img/M7SSjOCf_Bk0um6c.jpg', imageCredit: 'Comparison still · Peter Gostev / WWDC24',

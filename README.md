@@ -27,6 +27,8 @@ The [React image reveal](src/image-reveal.jsx) uses Libraries.dev’s `ImageGene
 
 The featured carousel provides Stack, Fan, and Orbit layouts. Browse using its arrows, the left and right keys when the carousel has focus, or a horizontal swipe. Layout transitions follow the system’s reduced-motion preference.
 
+Select Videos to see playable entries. The cover opens playback and the title opens details. Direct streams use native controls and load on demand. Keep the document’s no-referrer policy for embedded media. YouTube frames send the site origin for player identification. When adding a direct clip, include its rounded length in seconds in [durations.js](docs/durations.js). The player uses the actual stream metadata for playback.
+
 Featured stills are from Peter Gostev’s [C++ 3D Styles demo](https://github.com/petergpt/cpp-3d-styles/releases/tag/v1.0.0), scene 503, *Wet streets at night*. The skill cover is scene 113, *The Weight of Half a Sun*. The [film license](docs/assets/cpp-styles-film-license.txt) accompanies the stills. The [Wet enamel and brass example](https://github.com/petergpt/cpp-3d-styles/tree/main/examples/wet-enamel) supplies its own project still under the repository’s MIT No Attribution license.
 
 <a id="contributing"></a>

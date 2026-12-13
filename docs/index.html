@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A curated index of Codex and GPT‑6.3 Astra projects, prompts, engineering playbooks, games, and motion experiments.">
   <meta name="theme-color" content="#101010">
@@ -10,19 +11,20 @@
   <meta property="og:description" content="Explore projects, prompts, and engineering workflows for Codex and GPT‑6.3 Astra.">
   <meta property="og:image" content="https://beamnxw.github.io/astra-index/assets/wet-street-tram.webp">
   <title>Astra Atlas — Codex × GPT‑6.3 Astra</title>
-  <link rel="icon" href="assets/beamnxw-avatar.webp" type="image/webp">
+  <link rel="icon" href="assets/astra.svg" type="image/svg+xml">
   <link rel="preload" href="assets/wet-street-tram.webp" as="image" fetchpriority="high">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap">
-  <link rel="stylesheet" href="style.css?v=atlas1">
+  <link rel="stylesheet" href="style.css?v=atlas2">
   <script defer src="community.js?v=atlas1"></script>
   <script defer src="resources.js?v=atlas1"></script>
-  <script defer src="catalog.js?v=atlas1"></script>
-  <script defer src="app.js?v=atlas1"></script>
+  <script defer src="catalog.js?v=atlas2"></script>
+  <script defer src="durations.js?v=1"></script>
+  <script defer src="app.js?v=atlas2"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to catalog</a>
   <header class="topbar">
-    <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">✳</span>Astra Atlas</a>
+    <a class="brand" href="./" aria-label="GPT-6.3 Astra · Astra Atlas home"><span class="brand-mark" aria-hidden="true"></span>GPT‑6.3 Astra</a>
     <div class="search-wrap">
       <label class="visually-hidden" for="search">Search the catalog</label>
       <span class="search-icon" aria-hidden="true"></span>
@@ -61,6 +63,7 @@
           <div class="results-heading"><h2 id="catalog-title">All resources</h2><span id="result-count" class="result-count" aria-live="polite"></span></div>
           <div class="catalog-controls">
             <button id="with-media" class="button media-filter" type="button" aria-pressed="false">With media</button>
+            <button id="videos" class="button media-filter" type="button" aria-pressed="false">Videos</button>
             <label class="visually-hidden" for="sort">Sort resources</label>
             <select id="sort"><option value="recommended">Recommended</option><option value="recent">Recently added</option></select>
             <div class="view-buttons" aria-label="Catalog layout"><button id="grid-view" type="button" aria-label="Grid view" aria-pressed="true"></button><button id="list-view" type="button" aria-label="List view" aria-pressed="false"></button></div>

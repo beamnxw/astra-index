@@ -1,6 +1,19 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { entries, categories, collections, aliases, featured } = require('../docs/catalog.js');
+const durations = require('../docs/durations.js');
+
+test('clips have a duration and an inline player source', () => {
+  const clips = entries.filter(entry => entry.previewVideo || entry.video);
+  assert.equal(Object.keys(durations).length, clips.length);
+  for (const clip of clips) {
+    if (clip.previewVideo) assert.match(clip.previewVideo, /^https:\/\/.+\.mp4(\?.*)?$/, clip.id);
+    assert(Number.isInteger(durations[clip.id]) && durations[clip.id] > 0, clip.id);
+  }
+  for (const entry of entries.filter(entry => entry.video)) {
+    assert.match(entry.video, /^(?:[\w-]{11}|https:\/\/.+)$/, entry.id);
+  }
+});
 
 test('each resource belongs to exactly one known section', () => {
   const counts = new Map(Object.keys(categories).map(key => [key, 0]));
