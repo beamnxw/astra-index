@@ -1,6 +1,6 @@
 ---
 name: Submit a resource
-about: Add a project, prompt, or resource to Astra Index
+about: Add a project, prompt, or resource to Astra Atlas
 title: 'Resource: '
 ---
 

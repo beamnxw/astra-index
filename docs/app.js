@@ -13,6 +13,17 @@ const toast = byId('toast');
 const select = byId('sort');
 const navSymbols = { all: 'grid', engineering: 'terminal', solo: 'rocket', teams: 'group', builds: 'layers', games: 'game', motion: 'cube', prompts: 'quote', design: 'pen', official: 'book', saved: 'bookmark' };
 const headings = { all: 'All resources', ...categories, saved: 'Saved' };
+const notes = {
+  engineering: 'Code walkthroughs, developer tools, benchmarks, and simulations.',
+  solo: 'Founder journals, launch guides, and lessons from independent businesses.',
+  teams: 'How agents divide work, hand off tasks, and review results together.',
+  builds: 'Apps, websites, interactive demos, and product experiments.',
+  games: 'Playable games, prototypes, and studies of game mechanics.',
+  motion: 'Short films, 3D scenes, animation techniques, and video edits.',
+  prompts: 'Copy a brief or follow the creator’s link for the original instructions.',
+  design: 'UI references, type, icons, animation tools, and design libraries.',
+  official: 'Documentation, releases, and developer tools published by OpenAI.',
+};
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const PAGE_SIZE = 24;
 const revealObserver = 'IntersectionObserver' in window ? new IntersectionObserver(changes => {
@@ -96,7 +107,7 @@ function art(entry, className = '') {
   const source = new URL(entry.source).hostname.replace(/^www\./, '');
   return `<span class="resource-art ${className}" aria-hidden="true">
     <span class="source-cover" data-kind="${category}">
-      <span class="cover-symbol">${icon(navSymbols[category])}</span>
+      <span class="cover-symbol">${icon(navSymbols[category])}${entry.siteIcon ? `<img class="site-icon" src="${escapeHtml(entry.siteIcon)}" loading="lazy" referrerpolicy="no-referrer" alt="">` : ''}</span>
       <span class="cover-type">${escapeHtml(source)}</span>
       <span class="cover-title">${escapeHtml(entry.title)}</span>
     </span>
@@ -334,7 +345,7 @@ function matchingEntries() {
   const parts = searchText(state.query).trim().split(/\s+/).filter(Boolean);
   const found = entries.filter(entry => {
     const sectionMatches = state.section === 'all' || (state.section === 'saved' ? saved.has(entry.id) : entry.categories.includes(state.section));
-    const content = searchText([entry.title, entry.author, entry.summary, ...entry.tags].join(' '));
+    const content = searchText([entry.title, entry.author, label(entry), entry.summary, entry.prompt, ...entry.tags].join(' '));
     return sectionMatches && (!state.media || hasMedia(entry)) && (!group || group.ids.includes(entry.id)) && (!state.tag || entry.tags.includes(state.tag)) && parts.every(part => content.includes(part));
   });
   if (state.sort === 'recent') found.sort((first, second) => second.added.localeCompare(first.added));
@@ -346,6 +357,9 @@ function renderResults(appendingFrom = 0) {
   const group = collections.find(collection => collection.id === state.collection);
   const activeFilter = byId('active-filter');
   byId('catalog-title').textContent = group?.title ?? headings[state.section];
+  const note = byId('section-note');
+  note.textContent = notes[state.section] ?? '';
+  note.hidden = !note.textContent || Boolean(group);
   byId('result-count').textContent = found.length;
   byId('discovery').hidden = state.section !== 'all' || Boolean(state.query.trim() || state.tag || state.media || group);
   byId('with-media').setAttribute('aria-pressed', String(state.media));
@@ -541,6 +555,7 @@ document.addEventListener('keydown', event => {
   search.focus();
 });
 document.addEventListener('error', event => {
+  if (event.target.classList?.contains('site-icon')) event.target.remove();
   if (event.target.classList?.contains('resource-image')) {
     event.target.hidden = true;
     event.target.closest('#media-slot')?.querySelector('.media-caption')?.setAttribute('hidden', '');
